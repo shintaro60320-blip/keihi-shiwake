@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>経費の科目しわけ表（無料・登録なし）｜確定申告の前に</title>
+<meta name="description" content="個人事業主・フリーランス向け。レシートの内容と金額を入れると、よく使う勘定科目の候補が自動で付き、科目ごとの合計が出ます。CSV（Excelで開ける形）で保存できます。データはこのブラウザの中だけに保存され、外には送りません。">
+<style>
+:root{--bg:#fdf9ee;--g:#0f766e;--d:#0b3d40;--y:#f6c955}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--d);font:15px/1.7 "Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
+header{background:var(--d);color:#fff;padding:18px 16px}
+header .in,main{max-width:980px;margin:auto}
+header small{display:inline-block;background:var(--g);padding:1px 10px;border-radius:99px;font-size:12px}
+h1{margin:8px 0 2px;font-size:clamp(20px,5vw,28px);line-height:1.4}
+h1 span{background:linear-gradient(transparent 62%,var(--y) 62%)}
+header p{margin:0;font-size:13px;opacity:.9}
+main{padding:16px}
+section{background:#fff;border:1px solid #e6dfc9;border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{font-size:12px;display:flex;flex-direction:column;gap:2px}
+input,select{font:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
+button{font:inherit;font-weight:700;padding:7px 14px;border-radius:8px;border:0;background:var(--g);color:#fff;cursor:pointer}
+button.sub{background:#fff;color:var(--d);border:1px solid #cfc6aa;font-weight:400}
+.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{border:1px solid #e6dfc9;padding:4px 6px;white-space:nowrap;font-size:13px}
+th{background:#f6f1e1;font-weight:700}
+td.n{text-align:right}
+td select{padding:2px 4px;font-size:13px}
+.guess{font-size:11px;color:#9a7b12}
+.note{font-size:12px;color:#5b6b6b}
+.cta{border:2px solid var(--g)}
+.cta a{color:var(--g);font-weight:700}
+.del{background:none;border:0;color:#999;padding:0 4px;font-weight:400}
+footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
+</style>
+</head>
+<body>
+<header><div class="in">
+<small>無料・登録なし・ブラウザだけ</small>
+<h1><span>経費の科目しわけ表</span></h1>
+<p>レシートの中身と金額を入れるだけ。よく使う勘定科目の候補が付き、科目ごとの合計が出ます。</p>
+</div></header>
+<main>
+<section>
+<h2>1. 経費を入れる</h2>
+<div class="row">
+<label>日付<input id="dt" type="date"></label>
+<label>内容（お店・品名）<input id="ct" placeholder="例：ガソリン、切手、文房具" maxlength="40" style="width:220px"></label>
+<label>金額（円）<input id="am" type="number" min="0" step="1" style="width:110px"></label>
+<button id="add">追加</button>
+</div>
+<p class="note">科目は内容の言葉から自動で候補を付けます（例：ガソリン→旅費交通費、切手→通信費）。違っていたら表の中で選び直せます。データはこのブラウザの中（localStorage）だけに保存され、どこにも送りません。</p>
+</section>
+<section>
+<h2>2. 一覧と科目ごとの合計</h2>
+<div class="row" style="margin-bottom:8px">
+<label>年<select id="yr"></select></label>
+<button class="sub" id="csv">CSVで保存（Excelで開けます）</button>
+</div>
+<div class="wrap"><table id="tb"></table></div>
+<h2 style="margin-top:14px">科目ごとの合計</h2>
+<div class="wrap"><table id="sm"></table></div>
+<p class="note">科目の候補は一般的な目安です。どの科目にするか・経費にできるかは、税務署や税理士の案内に合わせて決めてください。</p>
+</section>
+<section class="cta">
+<h2>売上も一緒に管理したい方へ</h2>
+<p>売上と経費を月ごとに並べて見られる Excel は <a href="https://coconala.com/contents_market/pictures/cmxr1oz82034y990hmwaayw8h" target="_blank" rel="noopener">売上ノート（ココナラ・500円）</a> にあります。<br>
+「今の表に科目を足したい」「通帳の CSV から自動で仕分けたい」など、表の直し・小さな自動化は <a href="https://coconala.com/services/4592093" target="_blank" rel="noopener">アプリエ（ココナラ）</a> でご相談を受けています。</p>
+</section>
+</main>
+<footer>オーダーメイドのアプリ工房 アプリエ｜この道具は生成AIを使って作り、動作を確かめています。</footer>
+<script>
+const K='keihi-shiwake-v1';
+const KAMOKU=['旅費交通費','通信費','消耗品費','事務用品費','水道光熱費','地代家賃','接待交際費','会議費','広告宣伝費','支払手数料','荷造運賃','新聞図書費','研修費','租税公課','損害保険料','修繕費','外注工賃','福利厚生費','車両費','雑費'];
+const RULES=[
+ ['旅費交通費',['ガソリン','給油','電車','新幹線','バス','タクシー','駐車','高速','ETC','切符','航空','ホテル','宿泊','suica','pasmo','icoca']],
+ ['通信費',['切手','はがき','ハガキ','郵便','携帯','スマホ','電話','インターネット','光回線','wifi','wi-fi','プロバイダ','レターパック','ドメイン','サーバー']],
+ ['荷造運賃',['宅急便','宅配','ゆうパック','ヤマト','佐川','送料','発送','段ボール','梱包','緩衝材']],
+ ['事務用品費',['ボールペン','ノート','文房具','文具','コピー用紙','用紙','封筒','インク','トナー','ファイル','クリップ','印鑑','電卓']],
+ ['水道光熱費',['電気','ガス','水道','灯油']],
+ ['地代家賃',['家賃','賃料','事務所','レンタルスペース','月極']],
+ ['接待交際費',['手土産','お歳暮','お中元','贈答','祝儀','香典','接待']],
+ ['会議費',['打ち合わせ','打合せ','カフェ','喫茶','コーヒー','会議室']],
+ ['広告宣伝費',['広告','チラシ','名刺','ポスター','看板','印刷']],
+ ['支払手数料',['振込手数料','手数料','決済','税理士','司法書士','行政書士']],
+ ['新聞図書費',['書籍','本屋','書店','雑誌','新聞','電子書籍','kindle']],
+ ['研修費',['セミナー','講座','研修','勉強会']],
+ ['租税公課','印紙,収入印紙,自動車税,固定資産税,登録免許税,事業税'.split(',')],
+ ['損害保険料',['火災保険','自動車保険','損害保険']],
+ ['修繕費',['修理','修繕','車検','点検','整備']],
+ ['外注工賃',['外注','業務委託','デザイン料','制作費']],
+ ['車両費',['オイル','タイヤ','洗車','バッテリー']],
+ ['消耗品費',['パソコン','マウス','キーボード','ケーブル','電池','洗剤','ティッシュ','100均','ダイソー','セリア','ソフト','サブスク','アプリ','ホームセンター']],
+];
+function guess(t){const s=t.toLowerCase();for(const [k,ws] of RULES)for(const w of ws)if(s.includes(w.toLowerCase()))return k;return ''}
+let D=JSON.parse(localStorage.getItem(K)||'{"e":[]}');
+const save=()=>localStorage.setItem(K,JSON.stringify(D));
+const $=id=>document.getElementById(id);
+const now=new Date(),cy=now.getFullYear();
+$('dt').value=cy+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+for(let y=cy-2;y<=cy+1;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cy)o.selected=true;$('yr').appendChild(o)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rows(){const y=$('yr').value;return D.e.map((e,i)=>({...e,i})).filter(e=>e.d.slice(0,4)===y).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.i-b.i)}
+function render(){
+  const r=rows();
+  let h='<tr><th>日付</th><th>内容</th><th>金額</th><th>科目</th><th></th></tr>';
+  r.forEach(e=>{
+    let opt='<option value="">（未選択）</option>'+KAMOKU.map(k=>'<option'+(k===e.k?' selected':'')+'>'+k+'</option>').join('');
+    h+='<tr><td>'+esc(e.d)+'</td><td>'+esc(e.c)+'</td><td class="n">'+e.a.toLocaleString()+'</td><td><select data-i="'+e.i+'">'+opt+'</select>'+(e.auto&&e.k?' <span class="guess">自動</span>':'')+'</td><td><button class="del" data-d="'+e.i+'" title="消す">×</button></td></tr>';
+  });
+  if(!r.length)h+='<tr><td colspan="5" class="note">この年の経費はまだありません。上の「1. 経費を入れる」から追加してください。</td></tr>';
+  $('tb').innerHTML=h;
+  const t={};let all=0;r.forEach(e=>{const k=e.k||'（未選択）';t[k]=(t[k]||0)+e.a;all+=e.a});
+  let s='<tr><th>科目</th><th>件数</th><th>合計（円）</th></tr>';
+  Object.keys(t).sort((a,b)=>t[b]-t[a]).forEach(k=>{s+='<tr><td>'+esc(k)+'</td><td class="n">'+r.filter(e=>(e.k||'（未選択）')===k).length+'</td><td class="n">'+t[k].toLocaleString()+'</td></tr>'});
+  s+='<tr><th>合計</th><th class="n">'+r.length+'</th><th class="n" style="text-align:right">'+all.toLocaleString()+'</th></tr>';
+  $('sm').innerHTML=s;
+}
+$('add').onclick=()=>{
+  const d=$('dt').value,c=$('ct').value.trim(),a=parseInt($('am').value||'',10);
+  if(!d||!c||!(a>=0)){alert('日付・内容・金額を入れてください');return}
+  const k=guess(c);D.e.push({d,c,a,k,auto:!!k});save();
+  $('ct').value='';$('am').value='';$('yr').value=d.slice(0,4);render();$('ct').focus();
+};
+$('ct').onkeydown=$('am').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
+$('yr').onchange=render;
+$('tb').onchange=e=>{const i=e.target.dataset.i;if(i!==undefined){D.e[+i].k=e.target.value;D.e[+i].auto=false;save();render()}};
+$('tb').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined&&confirm('「'+D.e[+d].c+'」を消しますか？')){D.e.splice(+d,1);save();render()}};
+$('csv').onclick=()=>{
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const r=rows();if(!r.length){alert('この年の経費がありません');return}
+  const lines=[['日付','内容','金額','科目'].map(q).join(',')].concat(r.map(e=>[e.d,e.c,e.a,e.k].map(q).join(',')));
+  const b=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='経費_'+$('yr').value+'.csv';a.click();
+};
+render();
+</script>
+</body>
+</html>
