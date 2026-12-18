@@ -64,6 +64,7 @@ footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 </div>
 <div id="amap" class="note"></div>
 <div id="amsg" class="note" style="font-weight:700"></div>
+<div id="amcta" class="note" style="display:none;margin-top:8px;padding:10px 12px;border:2px solid var(--g);border-radius:10px;background:#f3faf8">通帳やクレジットカードの明細も、同じように科目つきの一覧にまとめたい方へ。<br>あなたの CSV の列名（見出しの行）とダミーの数行があれば、実際の明細を渡さずに、この表のように読み込める Excel・スプレッドシートを作ります。<br>料金：月3,000円で毎月2件まで（表の直し・読み込みの追加など）。→ <a href="go/soudan.html" target="_blank" rel="noopener">ココナラで中身を見る</a></div>
 </section>
 <section>
 <h2>3. 一覧と科目ごとの合計</h2>
@@ -169,7 +170,7 @@ function amzRun(map){
     const key=d+'|Amazon '+c+'|'+a;if(have.has(key)){dup++;return}have.add(key);
     const k=guess(c);D.e.push({d,c:'Amazon '+c,a,k,auto:!!k});n++;sum+=a;
   });
-  save();$('yr').value=y;render();
+  save();$('yr').value=y;render();$('amcta').style.display=(n||dup)?'block':'none';
   $('amsg').textContent=y+'年の注文を '+n+' 件（'+sum.toLocaleString()+'円）入れました。'+(dup?'同じ物 '+dup+' 件は入れていません。':'')+(skip?'キャンセル '+skip+' 件は外しました。':'')+(ret?'返品 '+ret+' 件は外しました。':'')+(n?'下の一覧で、私用の物を「×」で消し、科目を確かめてください。':dup?'この年の分はもう入っています。':'この年の注文が見つかりませんでした。年を変えてもう一度選んでください。');
 }
 function amzMap(){
