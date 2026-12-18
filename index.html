@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>経費の科目しわけ表（無料・登録なし）｜確定申告の前に</title>
-<meta name="description" content="個人事業主・フリーランス向け。Amazon の注文履歴（公式の Order History.csv）もまとめて読み込めます。レシートの内容と金額を入れると、よく使う勘定科目の候補が自動で付き、科目ごとの合計が出ます。CSV（Excelで開ける形）で保存できます。データはこのブラウザの中だけに保存され、外には送りません。">
+<meta name="description" content="個人事業主・フリーランス向け。Amazon の注文履歴（公式の Order History.csv）もまとめて読み込めます。レシートの内容と金額を入れると、よく使う勘定科目の候補が自動で付き、科目ごとの合計が出ます。CSV（Excelで開ける形）で保存できます。会社員の副業なら、収入を入れると所得の見込みと20万円との差も試算できます。データはこのブラウザの中だけに保存され、外には送りません。">
 <style>
 :root{--bg:#fdf9ee;--g:#0f766e;--d:#0b3d40;--y:#f6c955}
 *{box-sizing:border-box}
@@ -78,6 +78,18 @@ footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 <p class="note" style="margin-top:-6px">スマホでは表を横に動かすと「割合の根拠（メモ）」の欄があります。</p>
 <div class="wrap"><table id="sm"></table></div>
 <p class="note">家賃・電気代・通信費など、仕事と生活の両方で使う物は「事業の割合」を入れると、按分した額が出ます（入れた割合どおりの試算です。割合の根拠＝面積・使う時間などをメモに残してください。決め方は <a href="guide/kaji-anbun.html">家事按分の割合の決め方</a>）。</p>
+<div id="fk" style="margin-top:14px;padding:12px;border:1px solid #cfd8d6;border-radius:10px">
+<h2 style="margin:0 0 6px">副業の所得の見込み（試算）</h2>
+<p class="note" style="margin-top:0">会社員の副業向け。この年の副業の収入（売上）を入れると、経費（上の「按分した額」の合計）を引いた所得の見込みと、20万円との差が出ます。</p>
+<div class="row"><label><span><span id="fky">この年</span>の副業の収入</span><span style="white-space:nowrap"><input id="fki" type="number" min="0" step="1" inputmode="numeric" placeholder="例：350000" style="width:150px"> 円</span></label></div>
+<div id="fko" class="note" style="font-weight:700;margin-top:8px;padding:10px 12px;background:#f3faf8;border-radius:8px"></div>
+<ul id="fkn" class="note" style="margin:10px 0 0;padding:10px 0 0 1.2em;border-top:1px solid #cfd8d6">
+<li>ここに出る所得の見込みは、この表に入れた経費だけで出した試算です。「申告しなくてよい」という判定ではありません。</li>
+<li>給与を1か所から受けている会社員は、給与以外の所得の合計が20万円を超えると確定申告が必要です。条件は <a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1900.htm" target="_blank" rel="noopener">国税庁 No.1900</a> で確かめてください。</li>
+<li>20万円以下でも、住民税はお住まいの市区町村への申告が必要です（確定申告をしない場合）。</li>
+<li>医療費控除などで確定申告をする時は、20万円以下の所得も含めて申告します。給与が2か所以上の方・給与の収入が2,000万円を超える方などは条件が違います。</li>
+</ul>
+</div>
 <p class="note">科目の候補は一般的な目安です。どの科目にするか・経費にできるかは、税務署や税理士の案内に合わせて決めてください。</p>
 </section>
 <section><h2>科目に迷った時のガイド</h2><p class="note"><a href="guide/furikomi.html">振込手数料の勘定科目</a>｜<a href="guide/konpo.html">梱包資材・送料の勘定科目</a>｜<a href="guide/bunbougu.html">文房具の勘定科目</a>｜<a href="guide/kaji-anbun.html">家事按分の割合の決め方</a>｜<a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a></p></section>
@@ -136,6 +148,10 @@ function render(){
     s+='<tr><td>'+esc(k)+'</td><td class="n">'+r.filter(e=>(e.k||'（未選択）')===k).length+'</td><td class="n">'+t[k].toLocaleString()+'</td><td><input class="pc" data-k="'+esc(k)+'" type="number" min="0" max="100" step="1" value="'+pc+'" style="width:56px;text-align:right"> %</td><td class="n">'+v.toLocaleString()+'</td><td><input class="pw" data-k="'+esc(k)+'" maxlength="40" placeholder="例：面積 8畳/40畳" value="'+esc(D.w[k]||'')+'" style="width:170px"></td></tr>'});
   s+='<tr><th>合計</th><th class="n">'+r.length+'</th><th class="n" style="text-align:right">'+all.toLocaleString()+'</th><th></th><th class="n" style="text-align:right">'+bz.toLocaleString()+'</th><th></th></tr>';
   $('sm').innerHTML=s;
+  D.inc=D.inc||{};const y=$('yr').value,iv=D.inc[y];$('fky').textContent=y+'年';
+  if(document.activeElement!==$('fki'))$('fki').value=iv===undefined?'':iv;
+  if(iv===undefined){$('fko').textContent='収入を入れると、ここに所得の見込みが出ます。'}else{const sh=iv-bz,df=sh-200000;
+    $('fko').textContent=y+'年：収入 '+iv.toLocaleString()+' 円 − 按分した経費 '+bz.toLocaleString()+' 円 ＝ 所得の見込み '+sh.toLocaleString()+' 円'+(df===0?'（20万円ちょうど）':'（20万円より '+Math.abs(df).toLocaleString()+' 円'+(df>0?'多い）':'少ない）'))}
 }
 $('add').onclick=()=>{
   const d=$('dt').value,c=$('ct').value.trim(),a=parseInt($('am').value||'',10);
@@ -147,6 +163,7 @@ $('ct').onkeydown=$('am').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
 $('yr').onchange=render;
 $('sm').onchange=e=>{const k=e.target.dataset.k;if(k===undefined)return;D.p=D.p||{};D.w=D.w||{};
   if(e.target.classList.contains('pc')){let v=Math.round(+e.target.value);if(!(v>=0))v=0;if(v>100)v=100;D.p[k]=v}else D.w[k]=e.target.value.slice(0,40);save();render()};
+$('fki').oninput=()=>{D.inc=D.inc||{};const v=$('fki').value.trim(),n=parseInt(v,10);if(v===''||!(n>=0))delete D.inc[$('yr').value];else D.inc[$('yr').value]=n;save();render()};
 $('tb').onchange=e=>{const i=e.target.dataset.i;if(i!==undefined){D.e[+i].k=e.target.value;D.e[+i].auto=false;save();render()}};
 $('tb').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined&&confirm('「'+D.e[+d].c+'」を消しますか？')){D.e.splice(+d,1);save();render()}};
 $('csv').onclick=()=>{
