@@ -34,6 +34,7 @@ td select{padding:2px 4px;font-size:13px}
 .cta{border:2px solid var(--g)}
 .cta a{color:var(--g);font-weight:700}
 main a{color:var(--g)}
+section .note a{display:inline-block}
 .del{background:none;border:0;color:#999;padding:0 4px;font-weight:400}
 footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 </style>
@@ -74,10 +75,12 @@ footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 </div>
 <div class="wrap"><table id="tb"></table></div>
 <h2 style="margin-top:14px">科目ごとの合計</h2>
+<p class="note" style="margin-top:-6px">スマホでは表を横に動かすと「割合の根拠（メモ）」の欄があります。</p>
 <div class="wrap"><table id="sm"></table></div>
+<p class="note">家賃・電気代・通信費など、仕事と生活の両方で使う物は「事業の割合」を入れると、按分した額が出ます（入れた割合どおりの試算です。割合の根拠＝面積・使う時間などをメモに残してください。決め方は <a href="guide/kaji-anbun.html">家事按分の割合の決め方</a>）。</p>
 <p class="note">科目の候補は一般的な目安です。どの科目にするか・経費にできるかは、税務署や税理士の案内に合わせて決めてください。</p>
 </section>
-<section><h2>科目に迷った時のガイド</h2><p class="note"><a href="guide/furikomi.html">振込手数料の勘定科目</a>｜<a href="guide/konpo.html">梱包資材・送料の勘定科目</a>｜<a href="guide/bunbougu.html">文房具の勘定科目</a>｜<a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a></p></section>
+<section><h2>科目に迷った時のガイド</h2><p class="note"><a href="guide/furikomi.html">振込手数料の勘定科目</a>｜<a href="guide/konpo.html">梱包資材・送料の勘定科目</a>｜<a href="guide/bunbougu.html">文房具の勘定科目</a>｜<a href="guide/kaji-anbun.html">家事按分の割合の決め方</a>｜<a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a></p></section>
 <section class="cta">
 <h2>売上も一緒に管理したい方へ</h2>
 <p>売上と経費を月ごとに並べて見られる Excel は <a href="https://coconala.com/contents_market/pictures/cmxr1oz82034y990hmwaayw8h" target="_blank" rel="noopener">売上ノート（ココナラ・500円）</a> にあります。<br>
@@ -127,9 +130,11 @@ function render(){
   if(!r.length)h+='<tr><td colspan="5" class="note">この年の経費はまだありません。上の「1. 経費を入れる」から追加してください。</td></tr>';
   $('tb').innerHTML=h;
   const t={};let all=0;r.forEach(e=>{const k=e.k||'（未選択）';t[k]=(t[k]||0)+e.a;all+=e.a});
-  let s='<tr><th>科目</th><th>件数</th><th>合計（円）</th></tr>';
-  Object.keys(t).sort((a,b)=>t[b]-t[a]).forEach(k=>{s+='<tr><td>'+esc(k)+'</td><td class="n">'+r.filter(e=>(e.k||'（未選択）')===k).length+'</td><td class="n">'+t[k].toLocaleString()+'</td></tr>'});
-  s+='<tr><th>合計</th><th class="n">'+r.length+'</th><th class="n" style="text-align:right">'+all.toLocaleString()+'</th></tr>';
+  D.p=D.p||{};D.w=D.w||{};let bz=0;
+  let s='<tr><th>科目</th><th>件数</th><th>合計（円）</th><th>事業の割合</th><th>按分した額（円）</th><th>割合の根拠（メモ）</th></tr>';
+  Object.keys(t).sort((a,b)=>t[b]-t[a]).forEach(k=>{const pc=D.p[k]===undefined?100:D.p[k];const v=Math.floor(t[k]*pc/100);bz+=v;
+    s+='<tr><td>'+esc(k)+'</td><td class="n">'+r.filter(e=>(e.k||'（未選択）')===k).length+'</td><td class="n">'+t[k].toLocaleString()+'</td><td><input class="pc" data-k="'+esc(k)+'" type="number" min="0" max="100" step="1" value="'+pc+'" style="width:56px;text-align:right"> %</td><td class="n">'+v.toLocaleString()+'</td><td><input class="pw" data-k="'+esc(k)+'" maxlength="40" placeholder="例：面積 8畳/40畳" value="'+esc(D.w[k]||'')+'" style="width:170px"></td></tr>'});
+  s+='<tr><th>合計</th><th class="n">'+r.length+'</th><th class="n" style="text-align:right">'+all.toLocaleString()+'</th><th></th><th class="n" style="text-align:right">'+bz.toLocaleString()+'</th><th></th></tr>';
   $('sm').innerHTML=s;
 }
 $('add').onclick=()=>{
@@ -140,12 +145,17 @@ $('add').onclick=()=>{
 };
 $('ct').onkeydown=$('am').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
 $('yr').onchange=render;
+$('sm').onchange=e=>{const k=e.target.dataset.k;if(k===undefined)return;D.p=D.p||{};D.w=D.w||{};
+  if(e.target.classList.contains('pc')){let v=Math.round(+e.target.value);if(!(v>=0))v=0;if(v>100)v=100;D.p[k]=v}else D.w[k]=e.target.value.slice(0,40);save();render()};
 $('tb').onchange=e=>{const i=e.target.dataset.i;if(i!==undefined){D.e[+i].k=e.target.value;D.e[+i].auto=false;save();render()}};
 $('tb').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined&&confirm('「'+D.e[+d].c+'」を消しますか？')){D.e.splice(+d,1);save();render()}};
 $('csv').onclick=()=>{
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const r=rows();if(!r.length){alert('この年の経費がありません');return}
   const lines=[['日付','内容','金額','科目'].map(q).join(',')].concat(r.map(e=>[e.d,e.c,e.a,e.k].map(q).join(',')));
+  const t={};r.forEach(e=>{const k=e.k||'（未選択）';t[k]=(t[k]||0)+e.a});D.p=D.p||{};D.w=D.w||{};
+  lines.push('',['科目','合計','事業の割合(%)','按分した額','割合の根拠'].map(q).join(','));
+  Object.keys(t).forEach(k=>{const pc=D.p[k]===undefined?100:D.p[k];lines.push([k,t[k],pc,Math.floor(t[k]*pc/100),D.w[k]||''].map(q).join(','))});
   const b=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='経費_'+$('yr').value+'.csv';a.click();
 };
