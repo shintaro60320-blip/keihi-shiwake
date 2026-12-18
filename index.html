@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>経費の科目しわけ表（無料・登録なし）｜確定申告の前に</title>
-<meta name="description" content="個人事業主・フリーランス向け。レシートの内容と金額を入れると、よく使う勘定科目の候補が自動で付き、科目ごとの合計が出ます。CSV（Excelで開ける形）で保存できます。データはこのブラウザの中だけに保存され、外には送りません。">
+<meta name="description" content="個人事業主・フリーランス向け。Amazon の注文履歴（公式の Order History.csv）もまとめて読み込めます。レシートの内容と金額を入れると、よく使う勘定科目の候補が自動で付き、科目ごとの合計が出ます。CSV（Excelで開ける形）で保存できます。データはこのブラウザの中だけに保存され、外には送りません。">
 <style>
 :root{--bg:#fdf9ee;--g:#0f766e;--d:#0b3d40;--y:#f6c955}
 *{box-sizing:border-box}
@@ -33,6 +33,7 @@ td select{padding:2px 4px;font-size:13px}
 .note{font-size:12px;color:#5b6b6b}
 .cta{border:2px solid var(--g)}
 .cta a{color:var(--g);font-weight:700}
+main a{color:var(--g)}
 .del{background:none;border:0;color:#999;padding:0 4px;font-weight:400}
 footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 </style>
@@ -54,8 +55,18 @@ footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 </div>
 <p class="note">科目は内容の言葉から自動で候補を付けます（例：ガソリン→旅費交通費、切手→通信費）。違っていたら表の中で選び直せます。データはこのブラウザの中（localStorage）だけに保存され、どこにも送りません。</p>
 </section>
+<section id="amz">
+<h2>2. Amazon の注文履歴をまとめて読み込む</h2>
+<p class="note" style="margin-top:0">Amazon の「データをリクエストする」で届いた ZIP を開き、中の <b>Order History.csv</b> を選んでください（ZIP のままでは読めません）。読み込みはこのブラウザの中だけで行い、ファイルはどこにも送りません。取り寄せ方は <a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a>。</p>
+<div class="row">
+<label>取り込む年<select id="ay"></select></label>
+<label>注文履歴の CSV<input id="af" type="file" accept=".csv,text/csv"></label>
+</div>
+<div id="amap" class="note"></div>
+<div id="amsg" class="note" style="font-weight:700"></div>
+</section>
 <section>
-<h2>2. 一覧と科目ごとの合計</h2>
+<h2>3. 一覧と科目ごとの合計</h2>
 <div class="row" style="margin-bottom:8px">
 <label>年<select id="yr"></select></label>
 <button class="sub" id="csv">CSVで保存（Excelで開けます）</button>
@@ -65,7 +76,7 @@ footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 <div class="wrap"><table id="sm"></table></div>
 <p class="note">科目の候補は一般的な目安です。どの科目にするか・経費にできるかは、税務署や税理士の案内に合わせて決めてください。</p>
 </section>
-<section><h2>科目に迷った時のガイド</h2><p class="note"><a href="guide/furikomi.html">振込手数料の勘定科目</a>｜<a href="guide/konpo.html">梱包資材・送料の勘定科目</a>｜<a href="guide/bunbougu.html">文房具の勘定科目</a></p></section>
+<section><h2>科目に迷った時のガイド</h2><p class="note"><a href="guide/furikomi.html">振込手数料の勘定科目</a>｜<a href="guide/konpo.html">梱包資材・送料の勘定科目</a>｜<a href="guide/bunbougu.html">文房具の勘定科目</a>｜<a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a></p></section>
 <section class="cta">
 <h2>売上も一緒に管理したい方へ</h2>
 <p>売上と経費を月ごとに並べて見られる Excel は <a href="https://coconala.com/contents_market/pictures/cmxr1oz82034y990hmwaayw8h" target="_blank" rel="noopener">売上ノート（ココナラ・500円）</a> にあります。<br>
@@ -94,7 +105,7 @@ const RULES=[
  ['修繕費',['修理','修繕','車検','点検','整備']],
  ['外注工賃',['外注','業務委託','デザイン料','制作費']],
  ['車両費',['オイル','タイヤ','洗車','バッテリー']],
- ['消耗品費',['パソコン','マウス','キーボード','ケーブル','電池','洗剤','ティッシュ','100均','ダイソー','セリア','ソフト','サブスク','アプリ','ホームセンター']],
+ ['消耗品費',['プリンター','モニター','充電器','usb','sdカード','ハードディスク','ssd','イヤホン','ヘッドセット','webカメラ','三脚','ライト','パソコン','マウス','キーボード','ケーブル','電池','洗剤','ティッシュ','100均','ダイソー','セリア','ソフト','サブスク','アプリ','ホームセンター']],
 ];
 function guess(t){const s=t.toLowerCase();for(const [k,ws] of RULES)for(const w of ws)if(s.includes(w.toLowerCase()))return k;return ''}
 let D=JSON.parse(localStorage.getItem(K)||'{"e":[]}');
@@ -137,6 +148,39 @@ $('csv').onclick=()=>{
   const b=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='経費_'+$('yr').value+'.csv';a.click();
 };
+
+// ---- Amazon 注文履歴の読み込み ----
+function parseCSV(t){t=t.replace(/^\ufeff/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f!==''||r.length){r.push(f);R.push(r)}return R.filter(x=>x.some(v=>v.trim()!==''))}
+const COLS={d:['order date','注文日','購入日','date'],c:['product name','商品名','title','商品'],t:['total owed','合計','total amount','支払額','transaction amount'],u:['unit price','単価','price'],qn:['quantity','数量'],s:['shipping charge','配送料','送料'],x:['order status','注文状況','status']};
+function findCol(h,keys){const H=h.map(v=>v.trim().toLowerCase());for(const k of keys){const i=H.indexOf(k);if(i>=0)return i}for(const k of keys){const i=H.findIndex(v=>v.includes(k));if(i>=0)return i}return -1}
+const num=v=>{const n=parseFloat(String(v||'').replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
+function toDate(v){const m=String(v||'').match(/(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
+for(let y=cy-2;y<=cy;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cy-(now.getMonth()<3?1:0))o.selected=true;$('ay').appendChild(o)}
+let AR=null;
+function amzRun(map){
+  const [h,...b]=AR;const y=$('ay').value;let n=0,skip=0,dup=0,sum=0;
+  const have=new Set(D.e.map(e=>e.d+'|'+e.c+'|'+e.a));
+  b.forEach(r=>{
+    const d=toDate(r[map.d]);if(!d||d.slice(0,4)!==y)return;
+    const st=map.x>=0?String(r[map.x]||''):'';if(/cancel|キャンセル/i.test(st)){skip++;return}
+    let a=map.t>=0?num(r[map.t]):0;if(!a&&map.u>=0)a=num(r[map.u])*(map.qn>=0?(num(r[map.qn])||1):1)+(map.s>=0?num(r[map.s]):0);
+    a=Math.round(a);const c=String(r[map.c]||'').trim().slice(0,40)||'Amazon';if(!(a>0))return;
+    const key=d+'|Amazon '+c+'|'+a;if(have.has(key)){dup++;return}have.add(key);
+    const k=guess(c);D.e.push({d,c:'Amazon '+c,a,k,auto:!!k});n++;sum+=a;
+  });
+  save();$('yr').value=y;render();
+  $('amsg').textContent=y+'年の注文を '+n+' 件（'+sum.toLocaleString()+'円）入れました。'+(dup?'同じ物 '+dup+' 件は入れていません。':'')+(skip?'キャンセル '+skip+' 件は外しました。':'')+(n?'下の一覧で、私用の物を「×」で消し、科目を確かめてください。':dup?'この年の分はもう入っています。':'この年の注文が見つかりませんでした。年を変えてもう一度選んでください。');
+}
+function amzMap(){
+  const h=AR[0];const m={};for(const k in COLS)m[k]=findCol(h,COLS[k]);
+  if(m.d>=0&&m.c>=0&&(m.t>=0||m.u>=0)){$('amap').innerHTML='';amzRun(m);return}
+  const opt=sel=>'<option value="-1">（なし）</option>'+h.map((v,i)=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(v)+'</option>').join('');
+  $('amap').innerHTML='列の名前が見つからなかったので、選んでください：<div class="row" style="margin-top:6px"><label>日付<select id="m_d">'+opt(m.d)+'</select></label><label>商品名<select id="m_c">'+opt(m.c)+'</select></label><label>金額<select id="m_t">'+opt(m.t>=0?m.t:m.u)+'</select></label><button id="m_go">読み込む</button></div>';
+  $('m_go').onclick=()=>amzRun({d:+$('m_d').value,c:+$('m_c').value,t:+$('m_t').value,u:-1,qn:-1,s:-1,x:m.x});
+}
+$('af').onchange=e=>{const f=e.target.files[0];if(!f)return;if(/\.zip$/i.test(f.name)){$('amsg').textContent='ZIP のままでは読めません。ZIP を開いて中の Order History.csv を選んでください。';return}
+  const r=new FileReader();r.onload=()=>{AR=parseCSV(r.result);if(AR.length<2){$('amsg').textContent='中身が読めませんでした（行がありません）。';return}amzMap()};r.readAsText(f,'utf-8')};
+$('ay').onchange=()=>{if(AR)amzMap()};
 render();
 </script>
 <img src="https://hits.sh/shintaro60320-blip.github.io/keihi-shiwake.svg" alt="" width="1" height="1" style="position:absolute;left:-9999px">
