@@ -172,7 +172,8 @@ $('csv').onclick=()=>{
   const lines=[['日付','内容','金額','科目'].map(q).join(',')].concat(r.map(e=>[e.d,e.c,e.a,e.k].map(q).join(',')));
   const t={};r.forEach(e=>{const k=e.k||'（未選択）';t[k]=(t[k]||0)+e.a});D.p=D.p||{};D.w=D.w||{};
   lines.push('',['科目','合計','事業の割合(%)','按分した額','割合の根拠'].map(q).join(','));
-  Object.keys(t).forEach(k=>{const pc=D.p[k]===undefined?100:D.p[k];lines.push([k,t[k],pc,Math.floor(t[k]*pc/100),D.w[k]||''].map(q).join(','))});
+  let bz=0;Object.keys(t).forEach(k=>{const pc=D.p[k]===undefined?100:D.p[k],v=Math.floor(t[k]*pc/100);bz+=v;lines.push([k,t[k],pc,v,D.w[k]||''].map(q).join(','))});
+  D.inc=D.inc||{};const iv=D.inc[$('yr').value];if(iv!==undefined){lines.push('',['副業の収入','按分した経費の合計','所得の見込み（試算）'].map(q).join(','),[iv,bz,iv-bz].map(q).join(','))}
   const b=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='経費_'+$('yr').value+'.csv';a.click();
 };
