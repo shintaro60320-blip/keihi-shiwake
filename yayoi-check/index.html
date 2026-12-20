@@ -21,10 +21,10 @@ section{background:#fff;border:1px solid #e6dfc9;border-radius:12px;padding:16px
 h2{font-size:16px;margin:0 0 10px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 label{font-size:12px;display:flex;flex-direction:column;gap:2px}
-input,select{font:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
+input,select{font-size:16px;font-family:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
 button{font:inherit;font-weight:700;padding:8px 16px;border-radius:8px;border:0;background:var(--g);color:#fff;cursor:pointer}
 button:disabled{background:#b9c7c4;cursor:default}
-.drop{border:2px dashed #cfc6aa;border-radius:12px;padding:22px;text-align:center;background:#fffdf6}
+.drop{border:2px dashed #cfc6aa;border-radius:12px;padding:22px;text-align:center;background:#fffdf6;cursor:pointer}
 .drop.on{border-color:var(--g);background:#eef8f6}
 .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
@@ -43,22 +43,22 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 </style>
 </head>
 <body>
-<header><div class="in"><small>無料・登録なし・ファイルは送信しません</small><h1><span>弥生の CSV 取込 点検</span></h1><p>スマート取引取込で「読み込めない行が含まれています」と出た時に、どの行の何が原因かを一覧にします</p></div></header>
+<header><div class="in"><small>無料・登録なし・ファイルは送信しません</small><h1><span>弥生の CSV 取込 点検</span></h1><p>スマート取引取込で「読み込めない行が含まれています」と出た時に、どの行の何が原因かを一覧にします。機械で直せる所を直した CSV も保存できます</p></div></header>
 <main>
 <nav class="bc"><a href="../">経費の科目しわけ表</a> ＞ 弥生の CSV 取込 点検</nav>
 
 <section>
 <h2>1. 取り込めなかった CSV を選ぶ</h2>
-<div class="drop" id="drop"><p class="big">ここに CSV をドロップ</p><p class="note">または <input type="file" id="f" accept=".csv,.txt,text/csv"></p></div>
+<div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
 <p class="note">読み込みはこのブラウザの中だけで行います。ファイルの中身はどこにも送りません。</p>
-<div class="row" style="margin-top:8px">
-<label>日付の列<select id="cd"></select></label>
-<label>入金の列<select id="ci"></select></label>
-<label>出金の列<select id="co"></select></label>
-<label>摘要の列<select id="cs"></select></label>
+<div id="cols" hidden><p class="note" style="margin:10px 0 4px"><b>読み込んだ列</b>（違っていたら選び直すと、すぐに点検し直します）</p><div class="row">
+<label>日付<select id="cd"></select></label>
+<label>入金<select id="ci"></select></label>
+<label>出金<select id="co"></select></label>
+<label>摘要<select id="cs"></select></label>
 <label>データの開始行<select id="st"><option value="auto">自動（見出しを見分ける）</option><option value="1">1行目から</option><option value="2">2行目から</option><option value="3">3行目から</option></select></label>
 </div>
-<p class="note">弥生の決まりの並び（A 日付・B 入金・C 出金・D 摘要）なら、そのままで点検できます。銀行やカードの CSV のように並びが違う時は、列を選び直してください。入金と出金が1つの列（出金がマイナス）の時は、入金と出金に同じ列を選びます。</p>
+<p class="note">弥生の決まりの並び（A 日付・B 入金・C 出金・D 摘要）なら、そのままで点検できます。銀行やカードの CSV のように並びが違う時は、列を選び直してください。入金と出金が1つの列（出金がマイナス）の時は、入金と出金に同じ列を選びます。</p></div>
 </section>
 
 <section id="res" hidden>
@@ -71,7 +71,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 </section>
 
 <section id="fix" hidden>
-<h2>3. 直した CSV を保存する</h2>
+<h2>3. 直した CSV を保存</h2>
 <p class="note">機械的に直せる所だけ直して、弥生の形（日付,入金,出金,摘要・Shift_JIS・200KB ごとに分割）で保存します。日付が読めない行・入金と出金が両方0の行・列の数がずれた行（金額が正しく読めないため）は外し、外した行は上の一覧に残ります。勘定科目の判断や、私用の行を外す作業は含みません。</p>
 <div class="wrap"><table id="chk"></table></div>
 <p style="margin-top:10px"><button id="save" disabled>直した CSV を保存</button></p>
@@ -79,16 +79,16 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 
 <section>
 <article>
-<h2>弥生のスマート取引取込の CSV の決まり（点検している項目）</h2>
+<h2>点検している項目（弥生のスマート取引取込の決まり）</h2>
 <ul class="rules">
 <li>1データ1行・すべての行が同じ列数。金額の「,」は <code>"1,000"</code> のように引用符で囲む（囲まないと列がずれます）</li>
 <li>日付は年を4桁で（2026/03/02・20260302・2026年3月2日 など）。<b>年が2桁だと和暦として読まれます</b>（26/03/02 は令和26年）</li>
-<li>入金・出金は数字だけ。「円」「¥」や全角の数字は読めません。<b>入金も出金も空か0の行は消します</b></li>
+<li>入金・出金は数字だけ。「円」「¥」や全角の数字は読めません。<b>入金も出金も空か0の行は、取り込む前に消しておきます</b></li>
 <li>摘要は80字まで（超えた分は切り捨て）</li>
 <li>文字コードは Shift_JIS、1ファイル200KBまで。見出しの行がある時は、取込の画面でデータの開始行を指定します</li>
 <li>会計期間（前期〜翌期）の外の日付は取り込めません</li>
 </ul>
-<p class="note">決まりは弥生の公式の案内（<a href="https://support.yayoi-kk.co.jp/faq_Subcontents.html?page_id=23506" target="_blank" rel="noopener">スマート取引取込のファイル形式</a>）をもとにしています。確認日：2026-12-20。弥生の仕様が変わった時は、公式の案内が正しいです。</p>
+<p class="note">決まりは弥生の公式の案内（<a href="https://support.yayoi-kk.co.jp/faq_Subcontents.html?page_id=23506" target="_blank" rel="noopener">スマート取引取込のファイル形式</a>）をもとにしています。確認日：2026-12-20。弥生の仕様が変わった時は、公式の案内に従ってください。</p>
 </article>
 </section>
 
@@ -132,13 +132,13 @@ function chkAmt(v){let s=String(v).trim();if(s==='')return{n:0,empty:true};
  let n=parseFloat(s.replace(/,/g,''));if(neg)n=-n;
  if(note.length)return{n,warn:note.join('・')+'が入っている（'+raw.slice(0,20)+'）'};
  return{n}}
-const LABEL=['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P'];
+const LABEL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};let HEAD=[];
 let BUF=null,NAME='',ENC='',SIZE=0,FIX=[];
-function fillCols(n){for(const [id,def] of [['cd',0],['ci',1],['co',2],['cs',3]]){const s=$(id);const cur=s.value;s.innerHTML=(id==='cs'?'<option value="-1">（使わない）</option>':'')+Array.from({length:n},(_,i)=>'<option value="'+i+'">'+(LABEL[i]||i+1)+' 列目</option>').join('');s.value=cur!==''&&+cur<n?cur:String(Math.min(def,n-1))}}
+function fillCols(n){for(const [id,def] of [['cd',0],['ci',1],['co',2],['cs',3]]){const s=$(id);const cur=s.value;s.innerHTML=(id==='cs'?'<option value="-1">（使わない）</option>':'')+Array.from({length:n},(_,i)=>'<option value="'+i+'">'+LABEL(i)+' 列'+(HEAD[i]?'（'+esc(String(HEAD[i]).slice(0,12))+'）':'')+'</option>').join('');s.value=cur!==''&&+cur<n?cur:String(Math.min(def,n-1))}}
 async function load(file){if(!file)return;if(/\.zip$/i.test(file.name)){alert('ZIP のままでは読めません。開いて中の CSV を選んでください。');return}
  if(/\.xlsx?$/i.test(file.name)){alert('Excel のファイル（.xlsx）は読めません。Excel で「CSV（コンマ区切り）」で保存してから選んでください。');return}
  BUF=await file.arrayBuffer();NAME=file.name;SIZE=file.size;const d=decode(BUF);ENC=d.enc;
- const T=parseCSV(d.t);const w=Math.max(4,...T.slice(0,50).map(r=>r.length));fillCols(Math.min(w,16));run()}
+ const T=parseCSV(d.t);const w=Math.max(4,...T.slice(0,50).map(r=>r.length));HEAD=(T.find(r=>r.length===w)||[]);fillCols(Math.min(w,60));$('cols').hidden=false;run();$('res').scrollIntoView({behavior:'smooth'})}
 function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const cd=+$('cd').value,ci=+$('ci').value,co=+$('co').value,cs=+$('cs').value;
  // 見出し行
@@ -178,8 +178,8 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const ks=Object.entries(kinds).sort((a,b)=>(a[1].lvl==='ng'?0:1)-(b[1].lvl==='ng'?0:1));
  const ngN=ks.filter(k=>k[1].lvl==='ng').reduce((s,k)=>s+k[1].c,0);
  $('res').hidden=false;
- $('sum').innerHTML=esc(NAME)+'：データ '+nData+' 行・'+(ngN?'<span class="ng">取り込めない原因 '+ngN+' か所</span>':'<span class="ok">取り込めない原因は見つかりませんでした</span>')+(ks.length-ks.filter(k=>k[1].lvl==='ng').length?'・<span class="wa">気をつける所 '+(ks.length-ks.filter(k=>k[1].lvl==='ng').length)+' 種類</span>':'');
- $('kinds').innerHTML='<tr><th>見つかった事</th><th class="n">件数</th></tr>'+(ks.length?ks.map(([k,v])=>'<tr><td class="'+v.lvl+'">'+(v.lvl==='ng'?'× ':'△ ')+esc(k)+'</td><td class="n">'+v.c+'</td></tr>').join(''):'<tr><td class="ok">✓ 点検した項目に当たる所はありません。それでも読めない時は、会計期間（前期〜翌期）の外の日付や、部門名の違いを確かめてください。</td><td></td></tr>');
+ $('sum').innerHTML=esc(NAME)+'：データ '+nData+' 行・'+(ngN?'<span class="ng">取り込めない原因 '+ngN+' 件</span>':'<span class="ok">取り込めない原因は見つかりませんでした</span>')+(ks.length-ks.filter(k=>k[1].lvl==='ng').length?'・<span class="wa">確かめたい所 '+ks.filter(k=>k[1].lvl!=='ng').reduce((s,k)=>s+k[1].c,0)+' 件</span>':'');
+ $('kinds').innerHTML='<tr><th>見つかった問題</th><th class="n">件数</th></tr>'+(ks.length?ks.map(([k,v])=>'<tr><td class="'+v.lvl+'">'+(v.lvl==='ng'?'× ':'△ ')+esc(k)+'</td><td class="n">'+v.c+'</td></tr>').join(''):'<tr><td class="ok">✓ 点検した項目に当たる所はありません。それでも読めない時は、会計期間（前期〜翌期）の外の日付や、部門名の違いを確かめてください。</td><td></td></tr>');
  const shown=rows.slice(0,200);
  $('rows').innerHTML='<tr><th>行</th><th>原因</th></tr>'+(shown.length?shown.map(x=>'<tr><td class="n">'+x.ln+'行目</td><td class="'+x.lvl+'">'+esc(x.txt||'')+'</td></tr>').join(''):'<tr><td colspan="2" class="ok">行ごとの原因はありません</td></tr>');
  $('more').textContent=rows.length>200?'ほか '+(rows.length-200)+' 件（最初の200件を表示）':'';
@@ -187,7 +187,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const sumOut=FIX.reduce((s,x)=>s+x.o,0),sumIn=FIX.reduce((s,x)=>s+x.i,0);
  $('chk').innerHTML='<tr><th>項目</th><th class="n">行</th><th class="n">入金の合計</th><th class="n">出金の合計</th></tr>'+
   '<tr><td>保存する行</td><td class="n">'+FIX.length+'</td><td class="n">'+sumIn.toLocaleString()+'</td><td class="n">'+sumOut.toLocaleString()+'</td></tr>'+
-  '<tr><td>外す行（日付が読めない・金額が数字でない・両方0・列の数がずれた）＝元の CSV で直してください</td><td class="n">'+(nData-FIX.length)+'</td><td></td><td></td></tr>';
+  '<tr><td>外す行（元の CSV で直してください）</td><td class="n">'+(nData-FIX.length)+'</td><td></td><td></td></tr>';
  $('save').disabled=!FIX.length}
 const q=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
@@ -197,7 +197,7 @@ $('save').onclick=()=>{const head='日付,入金,出金,摘要\r\n';let buf=head
  alert('保存しました（'+files.length+' ファイル）。弥生の取込の画面で、データの開始行を「2行目」にしてください（1行目は見出しです）。')};
 $('f').onchange=e=>load(e.target.files[0]);
 for(const id of ['cd','ci','co','cs','st'])$(id).onchange=run;
-const dr=$('drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
+const dr=$('drop');dr.onclick=()=>$('f').click();dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
 </script>
 </body>
 </html>
