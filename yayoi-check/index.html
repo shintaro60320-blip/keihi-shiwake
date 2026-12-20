@@ -142,7 +142,7 @@ async function load(file){if(!file)return;if(/\.zip$/i.test(file.name)){alert('Z
 function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const cd=+$('cd').value,ci=+$('ci').value,co=+$('co').value,cs=+$('cs').value;
  // 見出し行
- let start=0;const stv=$('st').value;if(stv==='auto'){while(start<T.length&&start<5&&!chkDate(T[start][cd]||'').v)start++;if(start>=5||start>=T.length)start=0}else start=+stv-1;
+ let start=0;const stv=$('st').value;if(stv==='auto'){while(start<T.length&&start<5&&!/^\s*([0-9０-９]|R\d|令)/.test(String(T[start][cd]||'')))start++;if(start>=5||start>=T.length)start=0}else start=+stv-1;
  const kinds={},rows=[];let nData=0;const widths={};
  const add=(k,lvl,ln,txt)=>{kinds[k]=kinds[k]||{lvl,c:0};kinds[k].c++;rows.push({ln,lvl,txt})};
  for(let i=start;i<T.length;i++){const r=T[i];widths[r.length]=(widths[r.length]||0)+1}
