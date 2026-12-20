@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弥生で「読み込めない行が含まれています」と出た時の直し方｜スマート取引取込の CSV の原因7つ</title>
+<meta name="description" content="やよいの青色申告 オンライン・白色申告 オンラインのスマート取引取込で CSV を読み込むと「読み込めない行が含まれています」と出る時の、よくある原因7つ（年が2桁・入金出金とも0・金額のカンマ・円や全角・文字コード・200KB・見出し行）と直し方。自分の CSV を無料で点検するページつき。">
+<link rel="canonical" href="https://shintaro60320-blip.github.io/keihi-shiwake/guide/yayoi-yomikomenai.html">
+<style>
+:root{--bg:#fdf9ee;--g:#0f766e;--d:#0b3d40;--y:#f6c955}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--d);font:15px/1.7 "Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
+header{background:var(--d);color:#fff;padding:18px 16px}
+header .in,main{max-width:980px;margin:auto}
+header small{display:inline-block;background:var(--g);padding:1px 10px;border-radius:99px;font-size:12px}
+h1{margin:8px 0 2px;font-size:clamp(20px,5vw,28px);line-height:1.4}
+h1 span{background:linear-gradient(transparent 62%,var(--y) 62%)}
+header p{margin:0;font-size:13px;opacity:.9}
+main{padding:16px}
+section{background:#fff;border:1px solid #e6dfc9;border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{font-size:12px;display:flex;flex-direction:column;gap:2px}
+input,select{font:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
+button{font:inherit;font-weight:700;padding:7px 14px;border-radius:8px;border:0;background:var(--g);color:#fff;cursor:pointer}
+button.sub{background:#fff;color:var(--d);border:1px solid #cfc6aa;font-weight:400}
+.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{border:1px solid #e6dfc9;padding:4px 6px;white-space:nowrap;font-size:13px}
+th{background:#f6f1e1;font-weight:700}
+td.n{text-align:right}
+td select{padding:2px 4px;font-size:13px}
+.guess{font-size:11px;color:#9a7b12}
+.note{font-size:12px;color:#5b6b6b}
+.cta{border:2px solid var(--g)}
+.cta a{color:var(--g);font-weight:700}
+.del{background:none;border:0;color:#999;padding:0 4px;font-weight:400}
+footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
+
+article h2{font-size:17px;margin:18px 0 8px;border-left:5px solid var(--g);padding-left:8px}
+article p,article li{font-size:15px}
+.ex{background:#f6f1e1;border-radius:8px;padding:8px 12px;font-size:14px}
+nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}</style>
+</head>
+<body>
+<header><div class="in"><small>経費の科目しわけ表｜使い方ガイド</small><h1><span>弥生で「読み込めない行が含まれています」と出た時</span></h1><p>スマート取引取込の CSV で、よくある原因と直し方</p></div></header>
+<main>
+<nav class="bc"><a href="../">経費の科目しわけ表</a> ＞ ガイド</nav>
+<section><article>
+<p>銀行・カード・ネットショップの明細を CSV で弥生（やよいの青色申告 オンライン／白色申告 オンライン）のスマート取引取込に入れようとして、このメッセージで止まった方向けです。弥生の公式の案内にある決まりのうち、つまずきやすい所を順に並べました。</p>
+<p><a href="../yayoi-check/"><b>→ 自分の CSV を点検する（無料・ファイルは送信しません）</b></a>　どの行の何が原因かを一覧にして、直した CSV を保存できます。</p>
+<h2>1. 日付の年が2桁になっている</h2>
+<p>年は4桁で書きます（2026/03/02・20260302・2026年3月2日 など）。<b>26/03/02 のように年が2桁だと、和暦として読まれます</b>（令和26年）。Excel で開いて CSV で保存し直す時は、日付の表示形式が年2桁になっていないかを確かめます（表示のとおりに保存されます）。</p>
+<h2>2. 入金も出金も空か0の行がある</h2>
+<p>入金と出金のどちらにも金額が無い行は、取り込む前に消しておきます。銀行の CSV の「繰越」「残高だけの行」や、カードの「0円の調整」がこれに当たります。</p>
+<h2>3. 金額の「,」を引用符で囲んでいない</h2>
+<p>1,000 のようにカンマの入った金額は <b>"1,000"</b> と引用符で囲みます。囲まないと、そこで列が分かれて、その行だけ列の数がずれます。いちばん簡単なのは、金額をカンマなしの数字にすることです。</p>
+<h2>4. 金額に「円」「¥」や全角の数字が入っている</h2>
+<p>入金・出金の欄は半角の数字だけにします。「1,500円」「￥1500」「１５００」は読めません。</p>
+<h2>5. 文字コードが Shift_JIS ではない</h2>
+<p>弥生のスマート取引取込は Shift_JIS の CSV を読みます。ネットからダウンロードした CSV は UTF-8 のことがあり、文字化けや読み込めない原因になります。Excel で「CSV（コンマ区切り）」を選んで保存し直すと Shift_JIS になります（「CSV UTF-8」ではない方）。</p>
+<h2>6. ファイルが200KBを超えている</h2>
+<p>1つのファイルは200KBまでです。1年分の明細で超える時は、月ごとなどに分けて取り込みます。</p>
+<h2>7. 見出しの行がある</h2>
+<p>1行目に「日付,入金,出金,摘要」のような見出しがある時は、取込の画面で<b>データの開始行を2行目</b>にします。銀行の CSV は口座名などの行が先頭に何行か付いていることがあります。</p>
+<div class="ex"><b>それでも読めない時</b><br>・会計期間（前期〜翌期）の外の日付は取り込めません<br>・部門を入れている時は、弥生に登録した部門名と1文字も違わないか<br>・摘要は80字まで（超えた分は切り捨て）</div>
+<p class="note">決まりは弥生の公式の案内（<a href="https://support.yayoi-kk.co.jp/faq_Subcontents.html?page_id=23506" target="_blank" rel="noopener">スマート取引取込のファイル形式</a>）をもとにしています。確認日：2026-12-20。弥生の仕様が変わった時は、公式の案内に従ってください。</p>
+<p><a href="../yayoi-check/"><b>→ 弥生の CSV 取込 点検を開く（無料・登録なし）</b></a></p>
+</article></section>
+<section class="cta">
+<h2>Amazon の注文履歴を弥生に入れたい方へ</h2>
+<p>Amazon の Order History.csv は列が多く、注文日が世界標準時なので、並べ直しから行う <a href="https://aprie.booth.pm/items/9436278" target="_blank" rel="noopener">Amazon注文履歴→弥生・マネーフォワード取込 CSV 変換（BOOTH・お試し版は無料）</a> の方が早いです。銀行・カードごとの変換を作ってほしい時は <a href="https://coconala.com/services/4592093" target="_blank" rel="noopener">アプリエ（ココナラ）</a> でご相談を受けています。</p>
+</section>
+</main>
+<footer>オーダーメイドのアプリ工房 アプリエ｜このページは生成AIを使って下書きし、内容を確かめて載せています。弥生・やよいの青色申告は弥生株式会社の商標です。このページは弥生株式会社とは関係ありません。　<a href="https://shintaro60320-blip.github.io/" style="color:inherit">ほかの無料ツール</a></footer>
+</body>
+</html>
