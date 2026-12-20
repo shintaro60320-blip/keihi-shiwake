@@ -73,7 +73,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 
 <section id="fix" hidden>
 <h2>3. 直した CSV を保存</h2>
-<p class="note">機械的に直せる所だけ直して、弥生の形（日付,入金,出金,摘要・Shift_JIS・200KB ごとに分割）で保存します。日付が読めない行・入金と出金が両方0の行・列の数がずれた行（金額が正しく読めないため）は外し、外した行は上の一覧に残ります。勘定科目の判断や、私用の行を外す作業は含みません。</p>
+<p class="note">機械的に直せる所だけ直して、弥生の形（日付,入金,出金,摘要・Shift_JIS・200KB ごとに分割）で保存します。日付が読めない行・入金と出金が両方0の行・列の数がずれた行（金額が正しく読めないため）は外し、外した行は上の一覧に残ります。勘定科目の判断や、私用の行を外す作業は含みません。<b>取り込む前に、下の行数と合計が元の明細と合っているかを必ずご自身で確かめてください。</b></p>
 <div class="wrap"><table id="chk"></table></div>
 <p style="margin-top:10px"><button id="save" disabled>直した CSV を保存</button></p>
 </section>
@@ -96,11 +96,11 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 
 <section class="cta">
 <h2>Amazon の注文履歴を弥生に入れたい方へ</h2>
-<p>Amazon の Order History.csv は列が多く、注文日が世界標準時（夜の注文が前の日になる）なので、このページで直すより、並べ直しから行う変換ファイルの方が早いです。<a href="https://aprie.booth.pm/items/9436278" target="_blank" rel="noopener">Amazon注文履歴→弥生・マネーフォワード取込 CSV 変換（BOOTH・お試し版は無料）</a></p>
+<p>※こちらは Amazon の注文履歴を最初から取込の形に並べ直す別の道具です。今お手元の CSV のエラーを直す物ではありません。<br>Amazon の Order History.csv は列が多く、注文日が世界標準時（夜の注文が前の日になる）なので、このページで直すより、並べ直しから行う変換ファイルの方が早いです。<a href="https://aprie.booth.pm/items/9436278" target="_blank" rel="noopener">Amazon注文履歴→弥生・マネーフォワード取込 CSV 変換（BOOTH・お試し版は無料）</a></p>
 <p>レシートや明細の科目を付けて年の合計を見るなら <a href="../">経費の科目しわけ表（無料）</a>。銀行・カードごとの変換を作ってほしい時は <a href="https://coconala.com/services/4592093" target="_blank" rel="noopener">アプリエ（ココナラ）</a> でご相談を受けています。</p>
 </section>
 </main>
-<footer>オーダーメイドのアプリ工房 アプリエ｜この道具は生成AIを使って作り、動作を確かめています。弥生・やよいの青色申告は弥生株式会社の商標です。このページは弥生株式会社とは関係ありません。　<a href="https://shintaro60320-blip.github.io/" style="color:inherit">ほかの無料ツール</a></footer>
+<footer>オーダーメイドのアプリ工房 アプリエ｜この道具は生成AIを使って作り、動作を確かめています。弥生・やよいの青色申告は弥生株式会社の商標です。このページは弥生株式会社・株式会社マネーフォワードの公式の物ではなく、関係もありません。　<a href="https://shintaro60320-blip.github.io/" style="color:inherit">ほかの無料ツール</a></footer>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
