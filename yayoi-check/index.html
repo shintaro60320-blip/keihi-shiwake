@@ -153,7 +153,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
   if(r.every(v=>String(v).trim()===''))continue;nData++;
   const e=[];let lvl='ok';
   if(r.length!==mainW){add('列の数がほかの行と違う（金額の「,」を引用符で囲んでいない・摘要に「,」が入っている等）','ng',ln,r.length+'列（ほかの行は'+mainW+'列）');lvl='ng'}
-  const dt=chkDate(r[cd]||'');
+  let dt=chkDate(r[cd]||'');
   if(dt.err){add(dt.fix2?'日付の年が2桁（和暦として読まれる）':'日付が読めない・空・時刻つき','ng',ln,dt.err);lvl='ng'}
   if(dt.wa){if(MF){add('日付が和暦（マネーフォワードは西暦だけ）','ng',ln,String(r[cd]));lvl='ng';dt={err:'和暦'}}else add('日付が和暦（R・令和で始まる＝読めるが、西暦4桁がおすすめ）','wa',ln,String(r[cd]))}
   let ai=chkAmt(r[ci]??''),ao=ci===co?{n:0,empty:true}:chkAmt(r[co]??'');
