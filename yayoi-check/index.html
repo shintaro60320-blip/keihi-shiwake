@@ -72,7 +72,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 
 <section id="fix" hidden>
 <h2>3. 直した CSV を保存する</h2>
-<p class="note">機械的に直せる所だけ直して、弥生の形（日付,入金,出金,摘要・Shift_JIS・200KB ごとに分割）で保存します。日付が読めない行・入金と出金が両方0の行は外し、外した行は上の一覧に残ります。勘定科目の判断や、私用の行を外す作業は含みません。</p>
+<p class="note">機械的に直せる所だけ直して、弥生の形（日付,入金,出金,摘要・Shift_JIS・200KB ごとに分割）で保存します。日付が読めない行・入金と出金が両方0の行・列の数がずれた行（金額が正しく読めないため）は外し、外した行は上の一覧に残ります。勘定科目の判断や、私用の行を外す作業は含みません。</p>
 <div class="wrap"><table id="chk"></table></div>
 <p style="margin-top:10px"><button id="save" disabled>直した CSV を保存</button></p>
 </section>
@@ -168,7 +168,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
   const bad=badSJ(sm);if(bad.length)add('Shift_JIS にない文字（絵文字など＝「?」になる）','wa',ln,'摘要：'+[...new Set(bad)].join(' '));
   if(/^(合計|小計|総計|計)$|合計/.test(sm.trim())||/^(合計|小計|総計)/.test(String(r[cd]||'').trim()))add('合計・小計の行に見える','wa',ln,sm.slice(0,30));
   // 直した行
-  if(!dt.err&&!(inN===0&&outN===0)&&isFinite(inN)&&isFinite(outN)){let a=inN,b=outN;if(a<0){b+=-a;a=0}if(b<0){a+=-b;b=0}
+  if(r.length===mainW&&!dt.err&&!(inN===0&&outN===0)&&isFinite(inN)&&isFinite(outN)){let a=inN,b=outN;if(a<0){b+=-a;a=0}if(b<0){a+=-b;b=0}
    FIX.push({d:dt.v,i:a,o:b,s:[...sm].slice(0,80).join('').replace(/\s+/g,' ').trim()});sumIn0+=a;sumOut0+=b}
  }
  if(ENC!=='Shift_JIS')kinds['文字コードが Shift_JIS ではない（'+ENC+'）＝文字化けや読み込めない原因（直して保存できます）']={lvl:'ng',c:1};
@@ -187,7 +187,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const sumOut=FIX.reduce((s,x)=>s+x.o,0),sumIn=FIX.reduce((s,x)=>s+x.i,0);
  $('chk').innerHTML='<tr><th>項目</th><th class="n">行</th><th class="n">入金の合計</th><th class="n">出金の合計</th></tr>'+
   '<tr><td>保存する行</td><td class="n">'+FIX.length+'</td><td class="n">'+sumIn.toLocaleString()+'</td><td class="n">'+sumOut.toLocaleString()+'</td></tr>'+
-  '<tr><td>外す行（日付が読めない・金額が数字でない・両方0）</td><td class="n">'+(nData-FIX.length)+'</td><td></td><td></td></tr>';
+  '<tr><td>外す行（日付が読めない・金額が数字でない・両方0・列の数がずれた）＝元の CSV で直してください</td><td class="n">'+(nData-FIX.length)+'</td><td></td><td></td></tr>';
  $('save').disabled=!FIX.length}
 const q=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
