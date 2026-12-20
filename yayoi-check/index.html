@@ -43,12 +43,13 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 </style>
 </head>
 <body>
-<header><div class="in"><small>無料・登録なし・ファイルは送信しません</small><h1><span>弥生の CSV 取込 点検</span></h1><p>スマート取引取込で「読み込めない行が含まれています」と出た時に、どの行の何が原因かを一覧にします。機械で直せる所を直した CSV も保存できます</p></div></header>
+<header><div class="in"><small>無料・登録なし・ファイルは送信しません</small><h1><span>弥生の CSV 取込 点検</span></h1><p>スマート取引取込で「読み込めない行が含まれています」と出た時に、どの行の何が原因かを一覧にします。機械で直せる所を直した CSV も保存できます（マネーフォワード クラウド確定申告の明細のインポートにも切り替えられます）</p></div></header>
 <main>
 <nav class="bc"><a href="../">経費の科目しわけ表</a> ＞ 弥生の CSV 取込 点検</nav>
 
 <section>
 <h2>1. 取り込めなかった CSV を選ぶ</h2>
+<div class="row" style="margin-bottom:10px"><label>取り込む先<select id="tg"><option value="y">弥生（スマート取引取込）</option><option value="m">マネーフォワード クラウド確定申告（明細のインポート）</option></select></label></div>
 <div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
 <p class="note">読み込みはこのブラウザの中だけで行います。ファイルの中身はどこにも送りません。</p>
 <div id="cols" hidden><p class="note" style="margin:10px 0 4px"><b>読み込んだ列</b>（違っていたら選び直すと、すぐに点検し直します）</p><div class="row">
@@ -143,7 +144,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const cd=+$('cd').value,ci=+$('ci').value,co=+$('co').value,cs=+$('cs').value;
  // 見出し行
  let start=0;const stv=$('st').value;if(stv==='auto'){while(start<T.length&&start<5&&!/^\s*([0-9０-９]|R\d|令)/.test(String(T[start][cd]||'')))start++;if(start>=5||start>=T.length)start=0}else start=+stv-1;
- const kinds={},rows=[];let nData=0;const widths={};
+ const MF=$('tg').value==='m',SEEN=new Set();const kinds={},rows=[];let nData=0;const widths={};
  const add=(k,lvl,ln,txt)=>{kinds[k]=kinds[k]||{lvl,c:0};kinds[k].c++;rows.push({ln,lvl,txt})};
  for(let i=start;i<T.length;i++){const r=T[i];widths[r.length]=(widths[r.length]||0)+1}
  const mainW=+Object.entries(widths).sort((a,b)=>b[1]-a[1])[0]?.[0]||0;
@@ -154,7 +155,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
   if(r.length!==mainW){add('列の数がほかの行と違う（金額の「,」を引用符で囲んでいない・摘要に「,」が入っている等）','ng',ln,r.length+'列（ほかの行は'+mainW+'列）');lvl='ng'}
   const dt=chkDate(r[cd]||'');
   if(dt.err){add(dt.fix2?'日付の年が2桁（和暦として読まれる）':'日付が読めない・空・時刻つき','ng',ln,dt.err);lvl='ng'}
-  if(dt.wa){add('日付が和暦（R・令和で始まる＝読めるが、西暦4桁がおすすめ）','wa',ln,String(r[cd]))}
+  if(dt.wa){if(MF){add('日付が和暦（マネーフォワードは西暦だけ）','ng',ln,String(r[cd]));lvl='ng';dt={err:'和暦'}}else add('日付が和暦（R・令和で始まる＝読めるが、西暦4桁がおすすめ）','wa',ln,String(r[cd]))}
   let ai=chkAmt(r[ci]??''),ao=ci===co?{n:0,empty:true}:chkAmt(r[co]??'');
   if(ci===co&&!ai.err){if(ai.n<0){ao={n:-ai.n};ai={n:0,empty:true}}}
   for(const [a,nm] of [[ai,'入金'],[ao,'出金']]){if(a.err){add('金額が数字でない（文字・記号が入っている）','ng',ln,nm+'：'+a.err);lvl='ng'}else if(a.warn){add('金額に「円」「¥」や全角の数字（直して保存できます）','wa',ln,nm+'：'+a.warn);if(lvl==='ok')lvl='wa'}}
@@ -164,15 +165,16 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
    if(inN<0||outN<0){add('入金・出金の列にマイナスの金額','wa',ln,'入金 '+inN+'・出金 '+outN)}
    if(Math.abs(inN)>=1e9||Math.abs(outN)>=1e9){add('金額の桁が多すぎる（9桁まで）','ng',ln,'');lvl='ng'}}
   const sm=cs>=0?String(r[cs]??''):'';
-  if([...sm].length>80)add('摘要が80字を超える（超えた分は切り捨て）','wa',ln,[...sm].length+'字');
-  const bad=badSJ(sm);if(bad.length)add('Shift_JIS にない文字（絵文字など＝「?」になる）','wa',ln,'摘要：'+[...new Set(bad)].join(' '));
+  if(MF&&!dt.err){const k=[dt.v,inN,outN,sm.trim()].join('\u0001');if(SEEN.has(k))add('同じ日付・金額・内容の行が2回（マネーフォワードは重複を見分けないので、そのまま入ると二重になる）','wa',ln,dt.v+' '+sm.slice(0,20));SEEN.add(k)}
+  if(!MF&&[...sm].length>80)add('摘要が80字を超える（超えた分は切り捨て）','wa',ln,[...sm].length+'字');
+  const bad=MF?[]:badSJ(sm);if(bad.length)add('Shift_JIS にない文字（絵文字など＝「?」になる）','wa',ln,'摘要：'+[...new Set(bad)].join(' '));
   if(/^(合計|小計|総計|計)$|合計/.test(sm.trim())||/^(合計|小計|総計)/.test(String(r[cd]||'').trim()))add('合計・小計の行に見える','wa',ln,sm.slice(0,30));
   // 直した行
   if(r.length===mainW&&!dt.err&&!(inN===0&&outN===0)&&isFinite(inN)&&isFinite(outN)){let a=inN,b=outN;if(a<0){b+=-a;a=0}if(b<0){a+=-b;b=0}
    FIX.push({d:dt.v,i:a,o:b,s:[...sm].slice(0,80).join('').replace(/\s+/g,' ').trim()});sumIn0+=a;sumOut0+=b}
  }
- if(ENC!=='Shift_JIS')kinds['文字コードが Shift_JIS ではない（'+ENC+'）＝文字化けや読み込めない原因（直して保存できます）']={lvl:'ng',c:1};
- if(SIZE>200*1024)kinds['ファイルが200KBを超える（'+Math.round(SIZE/1024)+'KB）＝分けて取り込む（直して保存で自動で分けます）']={lvl:'ng',c:1};
+ if(!MF&&ENC!=='Shift_JIS')kinds['文字コードが Shift_JIS ではない（'+ENC+'）＝文字化けや読み込めない原因（直して保存できます）']={lvl:'ng',c:1};
+ if(!MF&&SIZE>200*1024)kinds['ファイルが200KBを超える（'+Math.round(SIZE/1024)+'KB）＝分けて取り込む（直して保存で自動で分けます）']={lvl:'ng',c:1};
  if(start>0)kinds['見出しの行がある（'+start+'行）＝取込の画面でデータの開始行を「'+(start+1)+'行目」にする']={lvl:'wa',c:1};
  if(nData===0)kinds['データの行が見つからない']={lvl:'ng',c:1};
  const ks=Object.entries(kinds).sort((a,b)=>(a[1].lvl==='ng'?0:1)-(b[1].lvl==='ng'?0:1));
@@ -191,12 +193,13 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  $('save').disabled=!FIX.length}
 const q=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-$('save').onclick=()=>{const head='日付,入金,出金,摘要\r\n';let buf=head;const files=[];
+$('save').onclick=()=>{const base0=NAME.replace(/\.(csv|txt)$/i,'');if($('tg').value==='m'){const t='日付,内容,出金額,入金額\r\n'+FIX.map(x=>[x.d,q(x.s),x.o||'',x.i||''].join(',')).join('\r\n')+'\r\n';dl(toSJIS(t),base0+'_MF取込用.csv');alert('保存しました。マネーフォワードの「取引明細のインポート」で、日付・内容・出金額・入金額の列を合わせてください。同じ明細を2回入れると二重になるので、前に入れた期間と重ならないか確かめてください。');return}
+ const head='日付,入金,出金,摘要\r\n';let buf=head;const files=[];
  for(const x of FIX){const line=[x.d,x.i,x.o,q(x.s)].join(',')+'\r\n';if(toSJIS(buf+line).length>200*1024-512){files.push(buf);buf=head}buf+=line}files.push(buf);
  const base=NAME.replace(/\.(csv|txt)$/i,'');files.forEach((b,i)=>dl(toSJIS(b),base+'_弥生取込用'+(files.length>1?'_'+(i+1):'')+'.csv'));
  alert('保存しました（'+files.length+' ファイル）。弥生の取込の画面で、データの開始行を「2行目」にしてください（1行目は見出しです）。')};
 $('f').onchange=e=>load(e.target.files[0]);
-for(const id of ['cd','ci','co','cs','st'])$(id).onchange=run;
+for(const id of ['cd','ci','co','cs','st','tg'])$(id).onchange=run;
 const dr=$('drop');dr.onclick=()=>$('f').click();dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
 </script>
 </body>
