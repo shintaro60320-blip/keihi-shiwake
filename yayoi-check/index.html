@@ -182,7 +182,7 @@ function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
  const ks=Object.entries(kinds).sort((a,b)=>(a[1].lvl==='ng'?0:1)-(b[1].lvl==='ng'?0:1));
  const ngN=ks.filter(k=>k[1].lvl==='ng').reduce((s,k)=>s+k[1].c,0);
  $('res').hidden=false;
- $('sum').innerHTML=esc(NAME)+'：データ '+nData+' 行・'+(ngN?'<span class="ng">取り込めない原因 '+ngN+' 件</span>':'<span class="ok">取り込めない原因は見つかりませんでした</span>')+(ks.length-ks.filter(k=>k[1].lvl==='ng').length?'・<span class="wa">確かめたい所 '+ks.filter(k=>k[1].lvl!=='ng').reduce((s,k)=>s+k[1].c,0)+' 件</span>':'');
+ $('sum').innerHTML=esc(NAME)+'：データ '+nData+' 行・'+(ngN?'<span class="ng">取り込めない原因 '+ngN+' 件</span>':'<span class="ok">このページで見る範囲では、取り込めない原因は見つかりませんでした</span>（取り込めることまでは保証しません）')+(ks.length-ks.filter(k=>k[1].lvl==='ng').length?'・<span class="wa">確かめたい所 '+ks.filter(k=>k[1].lvl!=='ng').reduce((s,k)=>s+k[1].c,0)+' 件</span>':'');
  $('kinds').innerHTML='<tr><th>見つかった問題</th><th class="n">件数</th></tr>'+(ks.length?ks.map(([k,v])=>'<tr><td class="'+v.lvl+'">'+(v.lvl==='ng'?'× ':'△ ')+esc(k)+'</td><td class="n">'+v.c+'</td></tr>').join(''):'<tr><td class="ok">✓ 点検した項目に当たる所はありません。それでも読めない時は、会計期間（前期〜翌期）の外の日付や、部門名の違いを確かめてください。</td><td></td></tr>');
  const shown=rows.slice(0,200);
  $('rows').innerHTML='<tr><th>行</th><th>原因</th></tr>'+(shown.length?shown.map(x=>'<tr><td class="n">'+x.ln+'行目</td><td class="'+x.lvl+'">'+esc(x.txt||'')+'</td></tr>').join(''):'<tr><td colspan="2" class="ok">行ごとの原因はありません</td></tr>');
