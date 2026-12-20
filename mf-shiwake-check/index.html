@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>マネーフォワードの仕訳インポートでエラーが出た時の CSV 点検（無料・登録なし）</title>
+<meta name="description" content="マネーフォワード クラウド確定申告・会計の仕訳帳インポートで「取引日の日付表記形式が正しくありません」「借方金額と貸方金額が不一致」「半角数値以外の値」などのエラーが出た時に、どの行の何が原因かをブラウザの中だけで点検します。直した CSV の保存つき。ファイルは送信しません。">
+<link rel="canonical" href="https://shintaro60320-blip.github.io/keihi-shiwake/mf-shiwake-check/">
+<style>
+:root{--bg:#fdf9ee;--g:#0f766e;--d:#0b3d40;--y:#f6c955;--r:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--d);font:15px/1.7 "Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
+header{background:var(--d);color:#fff;padding:18px 16px}
+header .in,main{max-width:980px;margin:auto}
+header small{display:inline-block;background:var(--g);padding:1px 10px;border-radius:99px;font-size:12px}
+h1{margin:8px 0 2px;font-size:clamp(20px,5vw,28px);line-height:1.4}
+h1 span{background:linear-gradient(transparent 62%,var(--y) 62%)}
+header p{margin:0;font-size:13px;opacity:.9}
+main{padding:16px}
+section{background:#fff;border:1px solid #e6dfc9;border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{font-size:12px;display:flex;flex-direction:column;gap:2px}
+input,select{font-size:16px;font-family:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
+button{font:inherit;font-weight:700;padding:8px 16px;border-radius:8px;border:0;background:var(--g);color:#fff;cursor:pointer}
+button:disabled{background:#b9c7c4;cursor:default}
+.drop{border:2px dashed #cfc6aa;border-radius:12px;padding:22px;text-align:center;background:#fffdf6;cursor:pointer}
+.drop.on{border-color:var(--g);background:#eef8f6}
+.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{border:1px solid #e6dfc9;padding:4px 6px;font-size:13px;vertical-align:top}
+th{background:#f6f1e1;font-weight:700;white-space:nowrap}
+td.n{text-align:right;white-space:nowrap}
+.ng{color:var(--r);font-weight:700}.ok{color:var(--g);font-weight:700}.wa{color:#9a6a00;font-weight:700}
+.note{font-size:12px;color:#5b6b6b}
+.big{font-size:17px;font-weight:700;margin:4px 0 8px}
+.cta{border:2px solid var(--g)}
+.cta a,article a{color:var(--g);font-weight:700}
+ul.rules{margin:0;padding-left:1.2em}ul.rules li{margin:2px 0}
+code{background:#f6f1e1;padding:0 4px;border-radius:4px}
+footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
+nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
+</style>
+</head>
+<body>
+<header><div class="in"><small>無料・登録なし・ファイルは送信しません</small><h1><span>マネーフォワード 仕訳インポート 点検</span></h1><p>仕訳帳のインポートでエラーが出た時に、どの行の何が原因かを一覧にします。機械で直せる所を直した CSV も保存できます</p></div></header>
+<main>
+<nav class="bc"><a href="../">経費の科目しわけ表</a> ＞ マネーフォワード 仕訳インポート 点検</nav>
+<section>
+<h2>1. エラーになった仕訳帳の CSV を選ぶ</h2>
+<div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
+<p class="note">マネーフォワードの公式のサンプル（A 取引No・B 取引日・C 借方勘定科目 … I 借方金額(円) … K 貸方勘定科目 … Q 貸方金額(円) … S 摘要・T 仕訳メモ・U タグ・V MF仕訳タイプ・W 決算整理仕訳）の並びを前提に点検します。1行目は見出しとして扱います。読み込みはこのブラウザの中だけで行い、ファイルの中身はどこにも送りません。</p>
+</section>
+<section id="res" hidden>
+<h2>2. 点検の結果</h2>
+<p id="sum" class="big"></p>
+<div class="wrap"><table id="kinds"></table></div>
+<h2 style="margin-top:14px">行ごとの原因</h2>
+<div class="wrap"><table id="rows"></table></div>
+<p id="more" class="note"></p>
+</section>
+<section id="fix" hidden>
+<h2>3. 直した CSV を保存</h2>
+<p class="note">機械的に直せる所だけを直します：摘要などの「"」を全角の「”」に／セルの中の改行を空白に／金額の「,」「円」「¥」・全角の数字を半角の数字に／タグと MF仕訳タイプの「,」区切りを「|」に。日付・貸借の不一致・勘定科目の空欄は直しません（元の CSV で直してください）。<b>取り込む前に、仕訳の数と金額の合計が元と合っているかを必ずご自身で確かめてください。</b></p>
+<div class="row"><label>保存する文字コード<select id="enc"><option value="sjis">Shift_JIS（Excel で開く時）</option><option value="utf8">UTF-8</option></select></label><button id="save" disabled>直した CSV を保存</button></div>
+<p id="fixmsg" class="note"></p>
+</section>
+<section><article>
+<h2>点検している項目（マネーフォワードの公式の案内より）</h2>
+<ul class="rules">
+<li>取引日：yyyy/MM/dd・yyyy年mm月dd日・令和yy年mm月dd日・Ryy/mm/dd・R.yy/mm/dd など（平成も可）。先頭の仕訳の取引日が空だとエラー</li>
+<li>摘要・メモに半角の「"」や改行があると読み込めない</li>
+<li>借方金額(円)・貸方金額(円)は半角の整数だけ（「,」「円」・マイナス・小数は不可）</li>
+<li>取引No ごと（空欄なら同じ取引日の行ごと）に、借方と貸方の合計が一致する。税額の列（J・R）は取り込まれないので、税込の金額を借方・貸方の金額に入れる。金額があるのに勘定科目が空の行は不可</li>
+<li>複合仕訳の行は続けて並べる・300行まで。MF仕訳タイプ・決算整理仕訳は複合仕訳の全行に入れる</li>
+<li>タグ・MF仕訳タイプの区切りは「|」（「,」は不可）</li>
+<li>文字数：勘定科目・補助科目30字・部門20字・摘要・仕訳メモ200字（超えた分は切り捨て）</li>
+<li>「課売 10%」などの10%の税区分は2019/10/01より前の取引日に使えない。開始仕訳は1会計年度に1件・事業主貸／事業主借／未確定勘定は不可</li>
+</ul>
+<p class="note">会計期間の外の取引日・制限日付・設定にない税区分や科目は、ファイルだけでは分かりません。決まりはマネーフォワードの公式の案内（<a href="https://biz.moneyforward.com/support/tax-return/guide/import-books/ib01.html" target="_blank" rel="noopener">仕訳帳のインポート</a>・<a href="https://biz.moneyforward.com/support/tax-return/faq/import-error/ie03.html" target="_blank" rel="noopener">インポートのエラー</a>）をもとにしています。確認日：2026-12-21。仕様が変わった時は公式の案内に従ってください。</p>
+</article></section>
+<section class="cta">
+<h2>銀行・カードの明細を取り込みたい時は</h2>
+<p>明細（日付・内容・金額）の取込で止まった時は <a href="../yayoi-check/">弥生・マネーフォワードの明細 CSV 点検（無料）</a>。Amazon の注文履歴を最初から取込の形に並べ直すなら <a href="https://aprie.booth.pm/items/9436278" target="_blank" rel="noopener">Amazon注文履歴→弥生・マネーフォワード取込 CSV 変換（BOOTH・お試し版は無料）</a>（今お手元の CSV のエラーを直す物ではありません）。</p>
+</section>
+</main>
+<footer>オーダーメイドのアプリ工房 アプリエ｜この道具は生成AIを使って作り、動作を確かめています。マネーフォワードは株式会社マネーフォワードの商標です。このページは株式会社マネーフォワードの公式の物ではなく、関係もありません。　<a href="https://shintaro60320-blip.github.io/" style="color:inherit">ほかの無料ツール</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseCSV(t){t=t.replace(/^\uFEFF/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!=='\r')f+=c}if(f!==''||r.length){r.push(f);R.push(r)}return R}
+function decode(buf){const u=new Uint8Array(buf);const bom=u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;try{return{t:new TextDecoder('utf-8',{fatal:true}).decode(buf),enc:bom?'UTF-8（BOM つき）':'UTF-8'}}catch(e){return{t:new TextDecoder('shift_jis').decode(buf),enc:'Shift_JIS'}}}
+let SJ=null;
+function sjisMap(){if(SJ)return SJ;SJ=new Map();const dec=new TextDecoder('shift_jis');
+ for(let b=0x20;b<0x7f;b++)SJ.set(String.fromCharCode(b),[b]);
+ for(let b=0xa1;b<=0xdf;b++)SJ.set(dec.decode(new Uint8Array([b])),[b]);
+ for(let h=0x81;h<=0xfc;h++){if(h>0x9f&&h<0xe0)continue;for(let l=0x40;l<=0xfc;l++){if(l===0x7f)continue;const ch=dec.decode(new Uint8Array([h,l]));if(ch.length===1&&ch!=='\uFFFD'&&!SJ.has(ch))SJ.set(ch,[h,l])}}
+ return SJ}
+const badSJ=s=>{const m=sjisMap();return [...s.normalize('NFC')].filter(ch=>!m.has(ch)&&ch!=='\r'&&ch!=='\n')};
+function toSJIS(s){const m=sjisMap(),o=[];for(const ch of s.normalize('NFC')){if(ch==='\r'||ch==='\n'){o.push(ch.charCodeAt(0));continue}o.push(...(m.get(ch)||m.get('?')))}return new Uint8Array(o)}
+
+const z2h=s=>String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+const C={no:0,d:1,da:2,dh:3,db:4,dt:6,di:7,dm:8,dx:9,ca:10,ch:11,cb:12,ct:14,ci:15,cm:16,cx:17,s:18,memo:19,tag:20,typ:21,w:22};
+function pdate(v){v=String(v).trim();let m;
+ if(m=v.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/)||v.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/))return ymd(+m[1],+m[2],+m[3]);
+ if(m=v.match(/^(令和|平成)(\d{1,2})年(\d{1,2})月(\d{1,2})日$/))return ymd((m[1]==='令和'?2018:1988)+ +m[2],+m[3],+m[4]);
+ if(m=v.match(/^([RrHh])\.?(\d{1,2})\/(\d{1,2})\/(\d{1,2})$/)){const dot=v[1]==='.';if(!dot&&/[rh]/.test(m[1]))return null;return ymd((/[Rr]/.test(m[1])?2018:1988)+ +m[2],+m[3],+m[4])}
+ return null}
+function ymd(y,mo,d){const t=new Date(y,mo-1,d);if(t.getFullYear()!==y||t.getMonth()!==mo-1||t.getDate()!==d)return null;return y*10000+mo*100+d}
+const amt=v=>{v=String(v).trim();if(v==='')return{n:0,e:true};if(/^\d+$/.test(v))return{n:+v};const f=z2h(v).replace(/[,円¥￥\s]/g,'');if(/^\d+$/.test(f))return{n:+f,fix:true};return{bad:true}};
+let BUF=null,NAME='',T=[],FIXED=null;
+async function load(file){if(!file)return;if(/\.xlsx?$/i.test(file.name)){alert('Excel のファイル（.xlsx）は読めません。Excel で「CSV（コンマ区切り）」で保存してから選んでください。');return}
+ BUF=await file.arrayBuffer();NAME=file.name;run();$('res').scrollIntoView({behavior:'smooth'})}
+function run(){const d=decode(BUF);T=parseCSV(d.t);const kinds={},rows=[];
+ const add=(k,lvl,ln,txt)=>{kinds[k]=kinds[k]||{lvl,c:0};kinds[k].c++;rows.push({ln,lvl,txt})};
+ const H=T[0]||[];if(!/取引/.test(H.join(''))&&!/日/.test(String(H[1]||'')))kinds['1行目が見出しに見えない（公式のサンプルは1行目が見出し＝そのまま残す）']={lvl:'wa',c:1};
+ const data=[];for(let i=1;i<T.length;i++){if(T[i].every(v=>String(v).trim()===''))continue;data.push({i,r:T[i]})}
+ FIXED=T.map(r=>r.slice());let fixN=0;
+ data.forEach(({i,r},k)=>{const ln=i+1,g=c=>String(r[c]??'');
+  if(r.length<19)add('列が足りない（公式のサンプルは A〜W 列の並び）','ng',ln,r.length+'列');
+  r.forEach((v,c)=>{v=String(v);if(/"/.test(v)){add('半角の「"」が入っている（読み込めない）','ng',ln,'「'+v.slice(0,20)+'」');FIXED[i][c]=FIXED[i][c].replace(/"/g,'”');fixN++}
+   if(/[\r\n]/.test(v)){add('セルの中に改行がある（その前後で読み込みに失敗する）','ng',ln,v.replace(/[\r\n]+/g,'⏎').slice(0,30));FIXED[i][c]=FIXED[i][c].replace(/[\r\n]+/g,' ');fixN++}});
+  const dv=g(C.d).trim();
+  if(!dv){if(k===0)add('先頭の仕訳の取引日が空','ng',ln,'');else if(!g(C.no).trim())add('取引日が空（取引Noも空なので、前の行とまとめられない）','ng',ln,'')}
+  else if(!pdate(dv))add('取引日の書き方が違う（「取引日」の日付表記形式が正しくありません）','ng',ln,dv.slice(0,20));
+  for(const [c,nm] of [[C.dm,'借方'],[C.cm,'貸方']]){const a=amt(g(c));if(a.bad){add('金額が半角の整数でない（マイナス・小数・文字）','ng',ln,nm+'：'+g(c).slice(0,15))}else if(a.fix){add('金額に「,」「円」や全角の数字（半角数値以外の値）','ng',ln,nm+'：'+g(c).slice(0,15));FIXED[i][c]=String(a.n);fixN++}}
+  if(g(C.dm).trim()&&!g(C.da).trim())add('金額があるのに勘定科目が空','ng',ln,'借方');
+  if(g(C.cm).trim()&&!g(C.ca).trim())add('金額があるのに勘定科目が空','ng',ln,'貸方');
+  for(const [c,nm] of [[C.dx,'借方税額'],[C.cx,'貸方税額']]){const v=g(c).trim();if(v&&v!=='0')add('税額の列に金額（税額は取り込まれない＝税込の額を金額の列へ）','wa',ln,nm+'：'+v)}
+  for(const [c,nm,mx] of [[C.da,'借方勘定科目',30],[C.ca,'貸方勘定科目',30],[C.dh,'借方補助科目',30],[C.ch,'貸方補助科目',30],[C.db,'借方部門',20],[C.cb,'貸方部門',20],[C.s,'摘要',200],[C.memo,'仕訳メモ',200]]){const n=[...g(c)].length;if(n>mx)add('文字数が上限を超える（超えた分は切り捨て）','wa',ln,nm+' '+n+'字（'+mx+'字まで）')}
+  for(const [c,nm] of [[C.tag,'タグ'],[C.typ,'MF仕訳タイプ']]){if(g(c).includes(',')){add('タグ・MF仕訳タイプの区切りが「,」（「|」にする）','ng',ln,nm+'：'+g(c).slice(0,20));FIXED[i][c]=FIXED[i][c].replace(/\s*,\s*/g,'|');fixN++}}
+  const no=g(C.no).trim();if(no&&!/^\d{1,9}$/.test(no))add('取引No が9桁以内の数字でない','wa',ln,no);
+  const dn=pdate(dv);if(dn&&dn<20191001&&/10%|10％/.test(g(C.dt)+g(C.ct)))add('10%の税区分を2019/10/01より前の取引日に使っている','ng',ln,dv);
+  if(/開始仕訳/.test(g(C.typ))&&/事業主貸|事業主借|未確定勘定/.test(g(C.da)+g(C.ca)))add('開始仕訳に事業主貸／事業主借／未確定勘定','ng',ln,'')});
+ // 仕訳のまとまり
+ const groups=[];let cur=null;let lastDate='';
+ data.forEach(({i,r})=>{const no=String(r[C.no]??'').trim(),dv=String(r[C.d]??'').trim()||lastDate;lastDate=dv;const key=no?'No'+no:'D'+dv;
+  if(!cur||cur.key!==key){cur={key,no,rows:[],dm:0,cm:0,dates:new Set(),typ:new Set(),w:new Set()};groups.push(cur)}
+  cur.rows.push(i+1);const a=amt(r[C.dm]??''),b=amt(r[C.cm]??'');if(!a.bad)cur.dm+=a.n;if(!b.bad)cur.cm+=b.n;if(String(r[C.d]??'').trim())cur.dates.add(String(r[C.d]).trim());cur.typ.add(String(r[C.typ]??'').trim());cur.w.add(String(r[C.w]??'').trim()?'1':'')});
+ const seenNo={};let kaishi=0;
+ for(const g of groups){const ln=g.rows[0];
+  if(g.no){if(seenNo[g.no])add('同じ取引No の行が離れている（複合仕訳の行は続けて並べる）','ng',ln,'取引No '+g.no+'（'+seenNo[g.no]+'行目にも）');seenNo[g.no]=ln}
+  if(g.dates.size>1)add('同じ取引No の中で取引日が違う','ng',ln,[...g.dates].join('・'));
+  if(g.dm!==g.cm)add('借方と貸方の合計が合わない（借方金額と貸方金額が不一致）','ng',ln,(g.no?'取引No '+g.no:'取引日 '+[...g.dates][0])+'：借方 '+g.dm.toLocaleString()+'・貸方 '+g.cm.toLocaleString()+'（'+g.rows.length+'行）');
+  if(g.rows.length>300)add('複合仕訳が300行を超える','ng',ln,g.rows.length+'行');
+  if(g.typ.size>1||g.w.size>1)add('MF仕訳タイプ・決算整理仕訳が複合仕訳の一部の行だけに入っている','ng',ln,g.rows.length+'行のうち一部');
+  if([...g.typ].some(t=>/開始仕訳/.test(t)))kaishi++}
+ if(kaishi>1)kinds['開始仕訳が2件以上（1会計年度に1件まで）']={lvl:'ng',c:kaishi};
+ const noNo=data.filter(({r})=>!String(r[C.no]??'').trim()).length;
+ if(noNo&&noNo===data.length&&groups.some(g=>g.rows.length>1))kinds['取引No が全部空＝同じ取引日の行が1つの複合仕訳にまとめられる（別々にしたい時は取引No を入れる）']={lvl:'wa',c:1};
+ const ks=Object.entries(kinds).sort((a,b)=>(a[1].lvl==='ng'?0:1)-(b[1].lvl==='ng'?0:1));
+ const ngN=ks.filter(k=>k[1].lvl==='ng').reduce((s,k)=>s+k[1].c,0),waN=ks.filter(k=>k[1].lvl!=='ng').reduce((s,k)=>s+k[1].c,0);
+ $('res').hidden=false;
+ $('sum').innerHTML=esc(NAME)+'：仕訳の行 '+data.length+'・仕訳 '+groups.length+' 件・'+(ngN?'<span class="ng">取り込めない原因 '+ngN+' 件</span>':'<span class="ok">取り込めない原因は見つかりませんでした</span>')+(waN?'・<span class="wa">確かめたい所 '+waN+' 件</span>':'');
+ $('kinds').innerHTML='<tr><th>見つかった問題</th><th class="n">件数</th></tr>'+(ks.length?ks.map(([k,v])=>'<tr><td class="'+v.lvl+'">'+(v.lvl==='ng'?'× ':'△ ')+esc(k)+'</td><td class="n">'+v.c+'</td></tr>').join(''):'<tr><td class="ok">✓ 点検した項目に当たる所はありません。それでも読めない時は、会計期間の外の取引日・制限日付・税区分や科目の名前の違いを確かめてください。</td><td></td></tr>');
+ rows.sort((a,b)=>a.ln-b.ln);const shown=rows.slice(0,200);
+ $('rows').innerHTML='<tr><th>行</th><th>原因</th></tr>'+(shown.length?shown.map(x=>'<tr><td class="n">'+x.ln+'行目</td><td class="'+x.lvl+'">'+esc(x.txt||'')+'</td></tr>').join(''):'<tr><td colspan="2" class="ok">行ごとの原因はありません</td></tr>');
+ $('more').textContent=rows.length>200?'ほか '+(rows.length-200)+' 件（最初の200件を表示）':'';
+ $('fix').hidden=false;$('save').disabled=!fixN;$('fixmsg').textContent=fixN?'機械で直せる所：'+fixN+' か所':'機械で直せる所はありません（日付・貸借・科目は元の CSV で直してください）'}
+const q=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('save').onclick=()=>{const t=FIXED.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';const b=$('enc').value==='sjis'?toSJIS(t):new Uint8Array([0xEF,0xBB,0xBF,...new TextEncoder().encode(t)]);dl(b,NAME.replace(/\.(csv|txt)$/i,'')+'_直し済み.csv')};
+$('f').onchange=e=>load(e.target.files[0]);
+const dr=$('drop');dr.onclick=()=>$('f').click();dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
+</script>
+</body>
+</html>
