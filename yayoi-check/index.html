@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弥生のスマート取引取込で「読み込めない行が含まれています」と出た時の CSV 点検（無料・登録なし）</title>
+<meta name="description" content="やよいの青色申告 オンライン・白色申告 オンラインのスマート取引取込で CSV が読み込めない時に、どの行の何が原因かをブラウザの中だけで点検します。日付の年が2桁・入金と出金が両方0・金額に円や全角・列数のずれ・摘要80字・200KB・Shift_JIS を一覧に。直した CSV の保存つき。ファイルは送信しません。">
+<link rel="canonical" href="https://shintaro60320-blip.github.io/keihi-shiwake/yayoi-check/">
+<style>
+:root{--bg:#fdf9ee;--g:#0f766e;--d:#0b3d40;--y:#f6c955;--r:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--d);font:15px/1.7 "Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
+header{background:var(--d);color:#fff;padding:18px 16px}
+header .in,main{max-width:980px;margin:auto}
+header small{display:inline-block;background:var(--g);padding:1px 10px;border-radius:99px;font-size:12px}
+h1{margin:8px 0 2px;font-size:clamp(20px,5vw,28px);line-height:1.4}
+h1 span{background:linear-gradient(transparent 62%,var(--y) 62%)}
+header p{margin:0;font-size:13px;opacity:.9}
+main{padding:16px}
+section{background:#fff;border:1px solid #e6dfc9;border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{font-size:12px;display:flex;flex-direction:column;gap:2px}
+input,select{font:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
+button{font:inherit;font-weight:700;padding:8px 16px;border-radius:8px;border:0;background:var(--g);color:#fff;cursor:pointer}
+button:disabled{background:#b9c7c4;cursor:default}
+.drop{border:2px dashed #cfc6aa;border-radius:12px;padding:22px;text-align:center;background:#fffdf6}
+.drop.on{border-color:var(--g);background:#eef8f6}
+.wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{border:1px solid #e6dfc9;padding:4px 6px;font-size:13px;vertical-align:top}
+th{background:#f6f1e1;font-weight:700;white-space:nowrap}
+td.n{text-align:right;white-space:nowrap}
+.ng{color:var(--r);font-weight:700}.ok{color:var(--g);font-weight:700}.wa{color:#9a6a00;font-weight:700}
+.note{font-size:12px;color:#5b6b6b}
+.big{font-size:17px;font-weight:700;margin:4px 0 8px}
+.cta{border:2px solid var(--g)}
+.cta a,article a{color:var(--g);font-weight:700}
+ul.rules{margin:0;padding-left:1.2em}ul.rules li{margin:2px 0}
+code{background:#f6f1e1;padding:0 4px;border-radius:4px}
+footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
+nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
+</style>
+</head>
+<body>
+<header><div class="in"><small>無料・登録なし・ファイルは送信しません</small><h1><span>弥生の CSV 取込 点検</span></h1><p>スマート取引取込で「読み込めない行が含まれています」と出た時に、どの行の何が原因かを一覧にします</p></div></header>
+<main>
+<nav class="bc"><a href="../">経費の科目しわけ表</a> ＞ 弥生の CSV 取込 点検</nav>
+
+<section>
+<h2>1. 取り込めなかった CSV を選ぶ</h2>
+<div class="drop" id="drop"><p class="big">ここに CSV をドロップ</p><p class="note">または <input type="file" id="f" accept=".csv,.txt,text/csv"></p></div>
+<p class="note">読み込みはこのブラウザの中だけで行います。ファイルの中身はどこにも送りません。</p>
+<div class="row" style="margin-top:8px">
+<label>日付の列<select id="cd"></select></label>
+<label>入金の列<select id="ci"></select></label>
+<label>出金の列<select id="co"></select></label>
+<label>摘要の列<select id="cs"></select></label>
+<label>データの開始行<select id="st"><option value="auto">自動（見出しを見分ける）</option><option value="1">1行目から</option><option value="2">2行目から</option><option value="3">3行目から</option></select></label>
+</div>
+<p class="note">弥生の決まりの並び（A 日付・B 入金・C 出金・D 摘要）なら、そのままで点検できます。銀行やカードの CSV のように並びが違う時は、列を選び直してください。入金と出金が1つの列（出金がマイナス）の時は、入金と出金に同じ列を選びます。</p>
+</section>
+
+<section id="res" hidden>
+<h2>2. 点検の結果</h2>
+<p id="sum" class="big"></p>
+<div class="wrap"><table id="kinds"></table></div>
+<h2 style="margin-top:14px">行ごとの原因</h2>
+<div class="wrap"><table id="rows"></table></div>
+<p id="more" class="note"></p>
+</section>
+
+<section id="fix" hidden>
+<h2>3. 直した CSV を保存する</h2>
+<p class="note">機械的に直せる所だけ直して、弥生の形（日付,入金,出金,摘要・Shift_JIS・200KB ごとに分割）で保存します。日付が読めない行・入金と出金が両方0の行は外し、外した行は上の一覧に残ります。勘定科目の判断や、私用の行を外す作業は含みません。</p>
+<div class="wrap"><table id="chk"></table></div>
+<p style="margin-top:10px"><button id="save" disabled>直した CSV を保存</button></p>
+</section>
+
+<section>
+<article>
+<h2>弥生のスマート取引取込の CSV の決まり（点検している項目）</h2>
+<ul class="rules">
+<li>1データ1行・すべての行が同じ列数。金額の「,」は <code>"1,000"</code> のように引用符で囲む（囲まないと列がずれます）</li>
+<li>日付は年を4桁で（2026/03/02・20260302・2026年3月2日 など）。<b>年が2桁だと和暦として読まれます</b>（26/03/02 は令和26年）</li>
+<li>入金・出金は数字だけ。「円」「¥」や全角の数字は読めません。<b>入金も出金も空か0の行は消します</b></li>
+<li>摘要は80字まで（超えた分は切り捨て）</li>
+<li>文字コードは Shift_JIS、1ファイル200KBまで。見出しの行がある時は、取込の画面でデータの開始行を指定します</li>
+<li>会計期間（前期〜翌期）の外の日付は取り込めません</li>
+</ul>
+<p class="note">決まりは弥生の公式の案内（<a href="https://support.yayoi-kk.co.jp/faq_Subcontents.html?page_id=23506" target="_blank" rel="noopener">スマート取引取込のファイル形式</a>）をもとにしています。確認日：2026-12-20。弥生の仕様が変わった時は、公式の案内が正しいです。</p>
+</article>
+</section>
+
+<section class="cta">
+<h2>Amazon の注文履歴を弥生に入れたい方へ</h2>
+<p>Amazon の Order History.csv は列が多く、注文日が世界標準時（夜の注文が前の日になる）なので、このページで直すより、並べ直しから行う変換ファイルの方が早いです。<a href="https://aprie.booth.pm/items/9436278" target="_blank" rel="noopener">Amazon注文履歴→弥生・マネーフォワード取込 CSV 変換（BOOTH・お試し版は無料）</a></p>
+<p>レシートや明細の科目を付けて年の合計を見るなら <a href="../">経費の科目しわけ表（無料）</a>。銀行・カードごとの変換を作ってほしい時は <a href="https://coconala.com/services/4592093" target="_blank" rel="noopener">アプリエ（ココナラ）</a> でご相談を受けています。</p>
+</section>
+</main>
+<footer>オーダーメイドのアプリ工房 アプリエ｜この道具は生成AIを使って作り、動作を確かめています。弥生・やよいの青色申告は弥生株式会社の商標です。このページは弥生株式会社とは関係ありません。　<a href="https://shintaro60320-blip.github.io/" style="color:inherit">ほかの無料ツール</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function parseCSV(t){t=t.replace(/^\uFEFF/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!=='\r')f+=c}if(f!==''||r.length){r.push(f);R.push(r)}return R}
+function decode(buf){const u=new Uint8Array(buf);const bom=u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;try{return{t:new TextDecoder('utf-8',{fatal:true}).decode(buf),enc:bom?'UTF-8（BOM つき）':'UTF-8'}}catch(e){return{t:new TextDecoder('shift_jis').decode(buf),enc:'Shift_JIS'}}}
+let SJ=null;
+function sjisMap(){if(SJ)return SJ;SJ=new Map();const dec=new TextDecoder('shift_jis');
+ for(let b=0x20;b<0x7f;b++)SJ.set(String.fromCharCode(b),[b]);
+ for(let b=0xa1;b<=0xdf;b++)SJ.set(dec.decode(new Uint8Array([b])),[b]);
+ for(let h=0x81;h<=0xfc;h++){if(h>0x9f&&h<0xe0)continue;for(let l=0x40;l<=0xfc;l++){if(l===0x7f)continue;const ch=dec.decode(new Uint8Array([h,l]));if(ch.length===1&&ch!=='\uFFFD'&&!SJ.has(ch))SJ.set(ch,[h,l])}}
+ return SJ}
+const badSJ=s=>{const m=sjisMap();return [...s.normalize('NFC')].filter(ch=>!m.has(ch)&&ch!=='\r'&&ch!=='\n')};
+function toSJIS(s){const m=sjisMap(),o=[];for(const ch of s.normalize('NFC')){if(ch==='\r'||ch==='\n'){o.push(ch.charCodeAt(0));continue}o.push(...(m.get(ch)||m.get('?')))}return new Uint8Array(o)}
+const z2h=s=>String(s).replace(/[０-９．，－ー−]/g,c=>({'．':'.','，':',','－':'-','ー':'-','−':'-'}[c]||String.fromCharCode(c.charCodeAt(0)-0xFEE0)));
+// 日付：OK なら YYYY/MM/DD、だめなら {err}
+function chkDate(v){v=String(v).trim();if(!v)return{err:'日付が空'};
+ let m=v.match(/^(\d{4})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?$/)||v.match(/^(\d{4})(\d{2})(\d{2})$/);
+ if(m){const y=+m[1],mo=+m[2],d=+m[3];const dt=new Date(y,mo-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return{err:'ありえない日付（'+v+'）'};return{v:y+'/'+String(mo).padStart(2,'0')+'/'+String(d).padStart(2,'0'),y}}
+ if(/^\d{2}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}$/.test(v))return{err:'年が2桁（'+v+'）＝和暦として読まれます',fix2:v};
+ if(/^(R|令和?|令)\s?\d/.test(v))return{wa:true,v:v};
+ if(/^\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}[ T]/.test(v))return{err:'日付に時刻が付いている（'+v+'）'};
+ return{err:'日付として読めない（'+v.slice(0,20)+'）'}}
+// 金額：{n} か {err} か空
+function chkAmt(v){let s=String(v).trim();if(s==='')return{n:0,empty:true};
+ const raw=s;let note=[];
+ if(/[０-９]/.test(s))note.push('全角の数字');
+ if(/[円¥￥]/.test(s))note.push('「円」や「¥」');
+ s=z2h(s).replace(/[円¥￥\s]/g,'');
+ let neg=false;if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}if(/^△|^▲/.test(s)){neg=true;s=s.slice(1)}
+ if(!/^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$/.test(s))return{err:'金額が数字でない（'+raw.slice(0,20)+'）'};
+ let n=parseFloat(s.replace(/,/g,''));if(neg)n=-n;
+ if(note.length)return{n,warn:note.join('・')+'が入っている（'+raw.slice(0,20)+'）'};
+ return{n}}
+const LABEL=['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P'];
+let BUF=null,NAME='',ENC='',SIZE=0,FIX=[];
+function fillCols(n){for(const [id,def] of [['cd',0],['ci',1],['co',2],['cs',3]]){const s=$(id);const cur=s.value;s.innerHTML=(id==='cs'?'<option value="-1">（使わない）</option>':'')+Array.from({length:n},(_,i)=>'<option value="'+i+'">'+(LABEL[i]||i+1)+' 列目</option>').join('');s.value=cur!==''&&+cur<n?cur:String(Math.min(def,n-1))}}
+async function load(file){if(!file)return;if(/\.zip$/i.test(file.name)){alert('ZIP のままでは読めません。開いて中の CSV を選んでください。');return}
+ if(/\.xlsx?$/i.test(file.name)){alert('Excel のファイル（.xlsx）は読めません。Excel で「CSV（コンマ区切り）」で保存してから選んでください。');return}
+ BUF=await file.arrayBuffer();NAME=file.name;SIZE=file.size;const d=decode(BUF);ENC=d.enc;
+ const T=parseCSV(d.t);const w=Math.max(4,...T.slice(0,50).map(r=>r.length));fillCols(Math.min(w,16));run()}
+function run(){if(!BUF)return;const d=decode(BUF);const T=parseCSV(d.t);
+ const cd=+$('cd').value,ci=+$('ci').value,co=+$('co').value,cs=+$('cs').value;
+ // 見出し行
+ let start=0;const stv=$('st').value;if(stv==='auto'){while(start<T.length&&start<5&&!chkDate(T[start][cd]||'').v)start++;if(start>=5||start>=T.length)start=0}else start=+stv-1;
+ const kinds={},rows=[];let nData=0;const widths={};
+ const add=(k,lvl,ln,txt)=>{kinds[k]=kinds[k]||{lvl,c:0};kinds[k].c++;rows.push({ln,lvl,txt})};
+ for(let i=start;i<T.length;i++){const r=T[i];widths[r.length]=(widths[r.length]||0)+1}
+ const mainW=+Object.entries(widths).sort((a,b)=>b[1]-a[1])[0]?.[0]||0;
+ FIX=[];let sumIn0=0,sumOut0=0;
+ for(let i=start;i<T.length;i++){const r=T[i],ln=i+1;
+  if(r.every(v=>String(v).trim()===''))continue;nData++;
+  const e=[];let lvl='ok';
+  if(r.length!==mainW){add('列の数がほかの行と違う（金額の「,」を引用符で囲んでいない・摘要に「,」が入っている等）','ng',ln,r.length+'列（ほかの行は'+mainW+'列）');lvl='ng'}
+  const dt=chkDate(r[cd]||'');
+  if(dt.err){add(dt.fix2?'日付の年が2桁（和暦として読まれる）':'日付が読めない・空・時刻つき','ng',ln,dt.err);lvl='ng'}
+  if(dt.wa){add('日付が和暦（R・令和で始まる＝読めるが、西暦4桁がおすすめ）','wa',ln,String(r[cd]))}
+  let ai=chkAmt(r[ci]??''),ao=ci===co?{n:0,empty:true}:chkAmt(r[co]??'');
+  if(ci===co&&!ai.err){if(ai.n<0){ao={n:-ai.n};ai={n:0,empty:true}}}
+  for(const [a,nm] of [[ai,'入金'],[ao,'出金']]){if(a.err){add('金額が数字でない（文字・記号が入っている）','ng',ln,nm+'：'+a.err);lvl='ng'}else if(a.warn){add('金額に「円」「¥」や全角の数字（直して保存できます）','wa',ln,nm+'：'+a.warn);if(lvl==='ok')lvl='wa'}}
+  const inN=ai.err?NaN:ai.n,outN=ao.err?NaN:ao.n;
+  if(!ai.err&&!ao.err){if(inN===0&&outN===0){add('入金も出金も空か0（弥生の案内では消す行）','ng',ln,'入金・出金とも0／空');lvl='ng'}
+   else if(inN!==0&&outN!==0&&ci!==co){add('入金と出金の両方に金額がある','wa',ln,'入金 '+inN.toLocaleString()+'・出金 '+outN.toLocaleString())}
+   if(inN<0||outN<0){add('入金・出金の列にマイナスの金額','wa',ln,'入金 '+inN+'・出金 '+outN)}
+   if(Math.abs(inN)>=1e9||Math.abs(outN)>=1e9){add('金額の桁が多すぎる（9桁まで）','ng',ln,'');lvl='ng'}}
+  const sm=cs>=0?String(r[cs]??''):'';
+  if([...sm].length>80)add('摘要が80字を超える（超えた分は切り捨て）','wa',ln,[...sm].length+'字');
+  const bad=badSJ(sm);if(bad.length)add('Shift_JIS にない文字（絵文字など＝「?」になる）','wa',ln,'摘要：'+[...new Set(bad)].join(' '));
+  if(/^(合計|小計|総計|計)$|合計/.test(sm.trim())||/^(合計|小計|総計)/.test(String(r[cd]||'').trim()))add('合計・小計の行に見える','wa',ln,sm.slice(0,30));
+  // 直した行
+  if(!dt.err&&!(inN===0&&outN===0)&&isFinite(inN)&&isFinite(outN)){let a=inN,b=outN;if(a<0){b+=-a;a=0}if(b<0){a+=-b;b=0}
+   FIX.push({d:dt.v,i:a,o:b,s:[...sm].slice(0,80).join('').replace(/\s+/g,' ').trim()});sumIn0+=a;sumOut0+=b}
+ }
+ if(ENC!=='Shift_JIS')kinds['文字コードが Shift_JIS ではない（'+ENC+'）＝文字化けや読み込めない原因（直して保存できます）']={lvl:'ng',c:1};
+ if(SIZE>200*1024)kinds['ファイルが200KBを超える（'+Math.round(SIZE/1024)+'KB）＝分けて取り込む（直して保存で自動で分けます）']={lvl:'ng',c:1};
+ if(start>0)kinds['見出しの行がある（'+start+'行）＝取込の画面でデータの開始行を「'+(start+1)+'行目」にする']={lvl:'wa',c:1};
+ if(nData===0)kinds['データの行が見つからない']={lvl:'ng',c:1};
+ const ks=Object.entries(kinds).sort((a,b)=>(a[1].lvl==='ng'?0:1)-(b[1].lvl==='ng'?0:1));
+ const ngN=ks.filter(k=>k[1].lvl==='ng').reduce((s,k)=>s+k[1].c,0);
+ $('res').hidden=false;
+ $('sum').innerHTML=esc(NAME)+'：データ '+nData+' 行・'+(ngN?'<span class="ng">取り込めない原因 '+ngN+' か所</span>':'<span class="ok">取り込めない原因は見つかりませんでした</span>')+(ks.length-ks.filter(k=>k[1].lvl==='ng').length?'・<span class="wa">気をつける所 '+(ks.length-ks.filter(k=>k[1].lvl==='ng').length)+' 種類</span>':'');
+ $('kinds').innerHTML='<tr><th>見つかった事</th><th class="n">件数</th></tr>'+(ks.length?ks.map(([k,v])=>'<tr><td class="'+v.lvl+'">'+(v.lvl==='ng'?'× ':'△ ')+esc(k)+'</td><td class="n">'+v.c+'</td></tr>').join(''):'<tr><td class="ok">✓ 点検した項目に当たる所はありません。それでも読めない時は、会計期間（前期〜翌期）の外の日付や、部門名の違いを確かめてください。</td><td></td></tr>');
+ const shown=rows.slice(0,200);
+ $('rows').innerHTML='<tr><th>行</th><th>原因</th></tr>'+(shown.length?shown.map(x=>'<tr><td class="n">'+x.ln+'行目</td><td class="'+x.lvl+'">'+esc(x.txt||'')+'</td></tr>').join(''):'<tr><td colspan="2" class="ok">行ごとの原因はありません</td></tr>');
+ $('more').textContent=rows.length>200?'ほか '+(rows.length-200)+' 件（最初の200件を表示）':'';
+ $('fix').hidden=false;
+ const sumOut=FIX.reduce((s,x)=>s+x.o,0),sumIn=FIX.reduce((s,x)=>s+x.i,0);
+ $('chk').innerHTML='<tr><th>項目</th><th class="n">行</th><th class="n">入金の合計</th><th class="n">出金の合計</th></tr>'+
+  '<tr><td>保存する行</td><td class="n">'+FIX.length+'</td><td class="n">'+sumIn.toLocaleString()+'</td><td class="n">'+sumOut.toLocaleString()+'</td></tr>'+
+  '<tr><td>外す行（日付が読めない・金額が数字でない・両方0）</td><td class="n">'+(nData-FIX.length)+'</td><td></td><td></td></tr>';
+ $('save').disabled=!FIX.length}
+const q=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('save').onclick=()=>{const head='日付,入金,出金,摘要\r\n';let buf=head;const files=[];
+ for(const x of FIX){const line=[x.d,x.i,x.o,q(x.s)].join(',')+'\r\n';if(toSJIS(buf+line).length>200*1024-512){files.push(buf);buf=head}buf+=line}files.push(buf);
+ const base=NAME.replace(/\.(csv|txt)$/i,'');files.forEach((b,i)=>dl(toSJIS(b),base+'_弥生取込用'+(files.length>1?'_'+(i+1):'')+'.csv'));
+ alert('保存しました（'+files.length+' ファイル）。弥生の取込の画面で、データの開始行を「2行目」にしてください（1行目は見出しです）。')};
+$('f').onchange=e=>load(e.target.files[0]);
+for(const id of ['cd','ci','co','cs','st'])$(id).onchange=run;
+const dr=$('drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
+</script>
+</body>
+</html>
