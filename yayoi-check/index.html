@@ -40,6 +40,7 @@ ul.rules{margin:0;padding-left:1.2em}ul.rules li{margin:2px 0}
 code{background:#f6f1e1;padding:0 4px;border-radius:4px}
 footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
+.btn2{font:inherit;font-size:15px;padding:6px 12px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -51,6 +52,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 <h2>1. 取り込めなかった CSV を選ぶ</h2>
 <div class="row" style="margin-bottom:10px"><label>取り込む先<select id="tg"><option value="y">弥生（スマート取引取込）</option><option value="m">マネーフォワード クラウド確定申告（明細のインポート）</option></select></label></div>
 <div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
+<p class="note"><button type="button" id="demo" class="btn2">見本の CSV で試す</button>（わざと間違いを入れた見本です。自分のファイルの前に、どう表示されるか見られます）</p>
 <p class="note">読み込みはこのブラウザの中だけで行います。ファイルの中身はどこにも送りません。</p>
 <div id="cols" hidden><p class="note" style="margin:10px 0 4px"><b>読み込んだ列</b>（違っていたら選び直すと、すぐに点検し直します）</p><div class="row">
 <label>日付<select id="cd"></select></label>
@@ -203,6 +205,8 @@ $('save').onclick=()=>{const base0=NAME.replace(/\.(csv|txt)$/i,'');if($('tg').v
 $('f').onchange=e=>load(e.target.files[0]);
 for(const id of ['cd','ci','co','cs','st','tg'])$(id).onchange=run;
 const dr=$('drop');dr.onclick=()=>$('f').click();dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
+
+$('demo').onclick=()=>load(new File([toSJIS("取引日,内容,出金,入金\r\n26/03/02,コピー用紙,1200,\r\n2026/03/03 10:15,売上入金,,\"30,000\"\r\n2026/03/04,振込手数料,0,0\r\n2026/03/05,タクシー代 渋谷→新宿 打ち合わせのため移動した時の運賃と迎車料金と高速代を合わせた分の立替精算,2500,\r\n2026/03/06,通信費,１５００円,\r\n,合計,4200,30000\r\n")],'見本.csv'));
 </script>
 </body>
 </html>

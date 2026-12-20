@@ -40,6 +40,7 @@ ul.rules{margin:0;padding-left:1.2em}ul.rules li{margin:2px 0}
 code{background:#f6f1e1;padding:0 4px;border-radius:4px}
 footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
+.btn2{font:inherit;font-size:15px;padding:6px 12px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -49,6 +50,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 <section>
 <h2>1. エラーになった仕訳帳の CSV を選ぶ</h2>
 <div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
+<p class="note"><button type="button" id="demo" class="btn2">見本の CSV で試す</button>（わざと間違いを入れた見本です。自分のファイルの前に、どう表示されるか見られます）</p>
 <p class="note">マネーフォワードの公式のサンプル（A 取引No・B 取引日・C 借方勘定科目 … I 借方金額(円) … K 貸方勘定科目 … Q 貸方金額(円) … S 摘要・T 仕訳メモ・U タグ・V MF仕訳タイプ・W 決算整理仕訳）の並びを前提に点検します。1行目は見出しとして扱います。読み込みはこのブラウザの中だけで行い、ファイルの中身はどこにも送りません。</p>
 </section>
 <section id="res" hidden>
@@ -165,6 +167,8 @@ function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObj
 $('save').onclick=()=>{const t=FIXED.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';const b=$('enc').value==='sjis'?toSJIS(t):new Uint8Array([0xEF,0xBB,0xBF,...new TextEncoder().encode(t)]);dl(b,NAME.replace(/\.(csv|txt)$/i,'')+'_直し済み.csv')};
 $('f').onchange=e=>load(e.target.files[0]);
 const dr=$('drop');dr.onclick=()=>$('f').click();dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
+
+$('demo').onclick=()=>load(new File([toSJIS("取引No,取引日,借方勘定科目,借方補助科目,借方部門,借方取引先,借方税区分,借方インボイス,借方金額(円),借方税額,貸方勘定科目,貸方補助科目,貸方部門,貸方取引先,貸方税区分,貸方インボイス,貸方金額(円),貸方税額,摘要,仕訳メモ,タグ,MF仕訳タイプ,決算整理仕訳\r\n1,2026-03-02,消耗品費,,,,,,\"1,200\",,現金,,,,,,1200,,\"用紙\"\"A4\"\"\",,\"経費,3月\",,\r\n2,2026/03/05,外注費,,,,,,10000,,普通預金,,,,,,9000,,デザイン料,,,,\r\n3,2026/03/06,,,,,,,700,,現金,,,,,,700,,切手,,,,\r\n")],'見本.csv'));
 </script>
 </body>
 </html>
