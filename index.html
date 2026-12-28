@@ -59,13 +59,15 @@ footer{text-align:center;font-size:12px;color:#7a8585;padding:10px 0 28px}
 </section>
 <section id="amz">
 <h2>2. Amazon の注文履歴をまとめて読み込む</h2>
-<p class="note" style="margin-top:0">Amazon の「データをリクエストする」で届いた ZIP を開き、中の <b>Order History.csv</b> を選んでください（ZIP のままでは読めません）。読み込みはこのブラウザの中だけで行い、ファイルはどこにも送りません。取り寄せ方は <a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a>。<br>列の名前が合わない CSV は、日付・商品名・金額の列を選んで読み込めます（Amazon 以外の通販は試験中・金額が税込か、返品の行がないかを一覧で確かめてください）。複数のファイルはまとめて選べます。</p>
+<p class="note" style="margin-top:0">Amazon の「データをリクエストする」で届いた ZIP を開き、中の <b>Order History.csv</b> を選んでください（ZIP のままでは読めません）。読み込みはこのブラウザの中だけで行い、ファイルはどこにも送りません。取り寄せ方は <a href="guide/amazon.html">Amazon の購入履歴を確定申告に使う手順</a>。<br>列の名前が合わない CSV は、日付・商品名・金額の列を選んで読み込めます（Amazon 以外の通販は試験中・金額が税込か、返品の行がないかを一覧で確かめてください）。複数のファイルはまとめて選べます。<br>読み込みの誤りを 2026年12月29日に直しました。それより前は、0円の注文・円以外の注文・全角の金額が違う額で入り、読めない行を知らせていませんでした。前に読み込んだ方は、Amazon の行を「×」で消してから読み直してください。</p>
 <div class="row">
 <label>取り込む年<select id="ay"></select></label>
 <label>購入履歴の CSV（いくつでも選べます）<input id="af" type="file" accept=".csv,text/csv" multiple></label>
 </div>
 <div id="amap" class="note"></div>
 <div id="amsg" class="note" style="font-weight:700"></div>
+<div id="ambad" class="note" style="display:none;margin-top:8px;padding:10px 12px;border:2px solid #c0392b;border-radius:10px;background:#fdf3f2;white-space:pre-line;overflow-wrap:anywhere"></div>
+<div id="amuse" class="note" style="overflow-wrap:anywhere"></div>
 <div id="amcta" class="note" style="display:none;margin-top:8px;padding:10px 12px;border:2px solid var(--g);border-radius:10px;background:#f3faf8">通帳やクレジットカードの明細も、同じように科目つきの一覧にまとめたい方へ。<br>あなたの CSV の列名（見出しの行）とダミーの数行があれば、実際の明細を渡さずに、この表のように読み込める Excel・スプレッドシートを作ります。<br>料金：月3,000円で毎月2件まで（表の直し・読み込みの追加など）。→ <a href="go/soudan.html" target="_blank" rel="noopener">ココナラで中身を見る</a></div>
 </section>
 <section>
@@ -131,12 +133,19 @@ const RULES=[
 ];
 function guess(t){const s=t.toLowerCase();for(const [k,ws] of RULES)for(const w of ws)if(s.includes(w.toLowerCase()))return k;return ''}
 let D=JSON.parse(localStorage.getItem(K)||'{"e":[]}');
-const save=()=>localStorage.setItem(K,JSON.stringify(D));
+let RAW=localStorage.getItem(K);
+const save=()=>{RAW=JSON.stringify(D);localStorage.setItem(K,RAW)};
+// ほかのタブで変わっていたら読み直す（変わっていたら true）
+function sync(){const n=localStorage.getItem(K);if(n===RAW)return false;RAW=n;D=JSON.parse(n||'{"e":[]}');D.e.forEach(e=>yrOpt(e.d.slice(0,4)));return true}
+function moved(){if(!sync())return false;render();alert('ほかの画面で表が変わっていたので、読み直しました。もう一度操作してください。');return true}
+window.addEventListener('storage',e=>{if(e.key===K&&sync())render()});
 const $=id=>document.getElementById(id);
 const now=new Date(),cy=now.getFullYear();
 $('dt').value=cy+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
 for(let y=cy-2;y<=cy+1;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cy)o.selected=true;$('yr').appendChild(o)}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function yrOpt(y){y=String(y);const s=$('yr');if([...s.options].some(o=>o.value===y))return;const o=document.createElement('option');o.value=o.textContent=y;s.insertBefore(o,[...s.options].find(x=>x.value>y)||null)}
+D.e.forEach(e=>yrOpt(e.d.slice(0,4)));$('yr').value=cy;
 function rows(){const y=$('yr').value;return D.e.map((e,i)=>({...e,i})).filter(e=>e.d.slice(0,4)===y).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.i-b.i)}
 function render(){
   const r=rows();
@@ -168,18 +177,19 @@ function render(){
     $('fko').textContent=y+'年：収入 '+iv.toLocaleString()+' 円 − 按分した経費 '+bz.toLocaleString()+' 円 ＝ 所得の見込み '+sh.toLocaleString()+' 円'+(df===0?'（20万円ちょうど）':'（20万円より '+Math.abs(df).toLocaleString()+' 円'+(df>0?'多い）':'少ない）'))}
 }
 $('add').onclick=()=>{
-  const d=$('dt').value,c=$('ct').value.trim(),a=parseInt($('am').value||'',10);
-  if(!d||!c||!(a>=0)){alert('日付・内容・金額を入れてください');return}
+  const d=$('dt').value,c=$('ct').value.trim(),v=$('am').value.trim(),a=/^\d+$/.test(v)?+v:-1;
+  if(!d||!c||!(a>=0)){alert('日付・内容・金額を入れてください（金額は数字だけ）');return}
+  sync();
   const k=guess(c);D.e.push({d,c,a,k,auto:!!k});save();
-  $('ct').value='';$('am').value='';$('yr').value=d.slice(0,4);render();$('ct').focus();
+  $('ct').value='';$('am').value='';yrOpt(d.slice(0,4));$('yr').value=d.slice(0,4);render();$('ct').focus();
 };
 $('ct').onkeydown=$('am').onkeydown=e=>{if(e.key==='Enter')$('add').click()};
 $('yr').onchange=render;
-$('sm').onchange=e=>{const k=e.target.dataset.k;if(k===undefined)return;D.p=D.p||{};D.w=D.w||{};
+$('sm').onchange=e=>{const k=e.target.dataset.k;if(k===undefined)return;sync();D.p=D.p||{};D.w=D.w||{};
   if(e.target.classList.contains('pc')){let v=Math.round(+e.target.value);if(!(v>=0))v=0;if(v>100)v=100;D.p[k]=v}else D.w[k]=e.target.value.slice(0,40);save();render()};
-$('fki').oninput=()=>{D.inc=D.inc||{};const v=$('fki').value.trim(),n=parseInt(v,10);if(v===''||!(n>=0))delete D.inc[$('yr').value];else D.inc[$('yr').value]=n;save();render()};
-$('tb').onchange=e=>{const i=e.target.dataset.i;if(i!==undefined){D.e[+i].k=e.target.value;D.e[+i].auto=false;save();render()}};
-$('tb').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined&&confirm('「'+D.e[+d].c+'」を消しますか？')){D.e.splice(+d,1);save();render()}};
+$('fki').oninput=()=>{sync();D.inc=D.inc||{};const v=$('fki').value.trim(),n=/^\d+$/.test(v)?+v:-1;if(v===''||!(n>=0))delete D.inc[$('yr').value];else D.inc[$('yr').value]=n;save();render()};
+$('tb').onchange=e=>{const i=e.target.dataset.i;if(i!==undefined){if(moved())return;D.e[+i].k=e.target.value;D.e[+i].auto=false;save();render()}};
+$('tb').onclick=e=>{const d=e.target.dataset.d;if(d!==undefined){if(moved())return;const x=D.e[+d];if(!confirm('「'+x.c+'」を消しますか？')||moved())return;const kk=x.d+'|'+x.c+'|'+x.a;GONE.set(kk,(GONE.get(kk)||0)+1);D.e.splice(+d,1);save();render()}};
 $('csv').onclick=()=>{
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const r=rows();if(!r.length){alert('この年の経費がありません');return}
@@ -193,45 +203,68 @@ $('csv').onclick=()=>{
 };
 
 // ---- Amazon 注文履歴の読み込み ----
-function parseCSV(t){t=t.replace(/^\ufeff/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f!==''||r.length){r.push(f);R.push(r)}return R.filter(x=>x.some(v=>v.trim()!==''))}
-const COLS={d:['order date','注文日','注文日時','購入日','購入日時','受付日','日時','date'],c:['product name','商品名','品名','title','商品'],t:['total owed','税込小計','合計','total amount','支払額','transaction amount','金額','小計'],u:['unit price','単価','price'],qn:['quantity','数量'],s:['shipping charge','配送料','送料'],x:['order status','注文状況','status'],r:['shipment status','配送状況']};
+function parseCSV(t){t=t.replace(/^\ufeff/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"'&&f.trim()==''){q=true;f=''}else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(q)return null;if(f!==''||r.length){r.push(f);R.push(r)}return R.filter(x=>x.some(v=>v.trim()!==''))}
+const COLS={d:['order date','注文日','注文日時','購入日','購入日時','受付日','日時','date'],c:['product name','商品名','品名','title','商品'],t:['total owed','税込小計','商品小計','商品の小計','合計','total amount','支払額','transaction amount','金額','小計'],u:['unit price','単価','price'],qn:['quantity','数量','個数'],s:['shipping charge','配送料','送料'],x:['order status','注文状況','status'],r:['shipment status','配送状況'],cur:['currency','通貨']};
 function findCol(h,keys){const H=h.map(v=>v.trim().toLowerCase());for(const k of keys){const i=H.indexOf(k);if(i>=0)return i}for(const k of keys){const i=H.findIndex(v=>v.includes(k));if(i>=0)return i}return -1}
-const num=v=>{const n=parseFloat(String(v||'').replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
-function toDate(v){const z=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?Z$/);if(z){const t=new Date(Date.UTC(+z[1],+z[2]-1,+z[3],+z[4]+9,+z[5]));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}const m=String(v||'').match(/(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
+// 数として読めない時は null（黙って0円や別の値にしない）
+const num=v=>{const t=String(v??'').normalize('NFKC').replace(/JPY|[¥\\,円\s]/gi,'');return /^-?\d+(\.\d+)?$/.test(t)?parseFloat(t):null};
+function toDate(v){const s=String(v??'').normalize('NFKC');const f=(y,m,d)=>{const t=new Date(Date.UTC(+y,+m-1,+d));return t.getUTCMonth()===+m-1&&t.getUTCDate()===+d?y+'-'+String(+m).padStart(2,'0')+'-'+String(+d).padStart(2,'0'):''};
+  const z=s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?Z$/);if(z){if(!f(z[1],z[2],z[3]))return '';const t=new Date(Date.UTC(+z[1],+z[2]-1,+z[3],+z[4]+9,+z[5]));return f(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate())}
+  const m=s.match(/(?:^|\D)(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})(?!\d)/);return m?f(m[1],m[2],m[3]):''}
 for(let y=cy-2;y<=cy;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cy-(now.getMonth()<3?1:0))o.selected=true;$('ay').appendChild(o)}
 let AR=null;
+// この読み込みの後に × で消した行。年を変えて読み直した時に戻さない
+const GONE=new Map();
 function srcOf(h){const H=h.map(v=>v.trim().toLowerCase());return (H.includes('order id')||H.includes('asin')||H.includes('total owed'))?'Amazon ':''}
-function autoMap(h){const m={};for(const k in COLS)m[k]=findCol(h,COLS[k]);return (m.d>=0&&m.c>=0&&(m.t>=0||m.u>=0))?m:null}
+// 注文全体の合計は、商品が2つあると二重に足してしまうので金額の列に使わない
+const ORDT=/注文.{0,2}合計|合計.{0,2}注文|請求|order total|grand total/i;
+function autoMap(h0){const h=h0.map(v=>ORDT.test(v)?'':v);const m={};for(const k in COLS)m[k]=findCol(h,COLS[k]);
+  // 単価と数量があれば、注文全体の額かもしれない「合計」より先に使う
+  if(m.t>=0&&m.u>=0&&m.qn>=0&&/^(合計|総額|支払)/.test(h[m.t].trim())){m.tt=m.t;m.t=-1}return (m.d>=0&&m.c>=0&&(m.t>=0||m.u>=0))?m:null}
+function amClear(){$('ambad').style.display='none';$('ambad').textContent='';$('amuse').textContent=''}
 function amzRun(list){
-  const y=$('ay').value;let n=0,skip=0,dup=0,sum=0,ret=0;
-  const have=new Set(D.e.map(e=>e.d+'|'+e.c+'|'+e.a));
-  list.forEach(([tb,map])=>{const [h,...b]=tb;const pre=srcOf(h);
-  b.forEach(r=>{
-    const d=toDate(r[map.d]);if(!d||d.slice(0,4)!==y)return;
-    const st=map.x>=0?String(r[map.x]||''):'';if(/cancel|キャンセル/i.test(st)){skip++;return}
-    const sh=map.r>=0?String(r[map.r]||''):'';if(/return|返品/i.test(sh)){ret++;return}
-    let a=map.t>=0?num(r[map.t]):0;if(!a&&map.u>=0)a=num(r[map.u])*(map.qn>=0?(num(r[map.qn])||1):1)+(map.s>=0?num(r[map.s]):0);
-    a=Math.round(a);const c=String(r[map.c]||'').trim().slice(0,40)||'通販';if(!(a>0))return;
-    const key=d+'|'+pre+c+'|'+a;if(have.has(key)){dup++;return}have.add(key);
-    const k=guess(c);D.e.push({d,c:pre+c,a,k,auto:!!k});n++;sum+=a;
+  const y=$('ay').value;let n=0,skip=0,dup=0,sum=0,ret=0,zero=0,other=0,all=0;const bad=[],use=[];let noSt=false,mis=0;
+  // 前からある行・ほかのファイルとの重なりだけを省く。1つのファイルの中の同じ行（同じ物を2回買った）は両方入れる
+  sync();const have=new Map(GONE);D.e.forEach(e=>{const k=e.d+'|'+e.c+'|'+e.a;have.set(k,(have.get(k)||0)+1)});
+  list.forEach(([tb,map])=>{const [h,...b]=tb;const pre=srcOf(h);const seen=new Map();const nm=i=>i>=0?'「'+h[i].trim()+'」':'なし';
+  use.push('日付='+nm(map.d)+'・商品名='+nm(map.c)+'・金額='+(map.t>=0?nm(map.t):nm(map.u)+(map.qn>=0?'×'+nm(map.qn):'')+(map.s>=0?'＋'+nm(map.s):''))+'・状態='+nm(map.x)+(map.r>=0?nm(map.r):''));
+  if(map.x<0&&map.r<0)noSt=true;
+  b.forEach(r=>{all++;
+    const nmc=String(r[map.c]||'').trim()||'（商品名なし）',ng=w=>bad.push(w+'：'+nmc.slice(0,40));
+    const st=map.x>=0?String(r[map.x]||''):'',sh=map.r>=0?String(r[map.r]||''):'';
+    const d=toDate(r[map.d]);if(!d){ng('日付が読めない「'+String(r[map.d]??'').slice(0,20)+'」');return}
+    if(d.slice(0,4)!==y){other++;return}
+    if(/cancel|キャンセル|取消/i.test(st+' '+sh)){skip++;return}
+    if(/return|refund|返品|返金/i.test(st+' '+sh)){ret++;return}
+    const cu=map.cur>=0?String(r[map.cur]||'').trim():'';if(cu&&!/^(JPY|円|¥|￥)$/i.test(cu)){ng(d+' 円ではない（'+cu.slice(0,8)+'）');return}
+    let a;if(map.t>=0)a=num(r[map.t]);else{const u=num(r[map.u]),q=map.qn>=0?num(r[map.qn]):1,s=map.s>=0&&String(r[map.s]||'').trim()!==''?num(r[map.s]):0;a=u===null||q===null||s===null?null:u*q+s}
+    if(a===null){ng(d+' 金額が読めない「'+String(r[map.t>=0?map.t:map.u]??'').slice(0,20)+'」');return}
+    a=Math.round(a);if(map.tt>=0){const w=num(r[map.tt]);if(w!==null&&Math.round(w)!==a)mis++}if(a<0){ng(d+' 金額がマイナス（'+a+'）');return}if(a===0){zero++;return}
+    const c=pre+(String(r[map.c]||'').trim().slice(0,40)||'通販'),key=d+'|'+c+'|'+a,k1=(seen.get(key)||0)+1;seen.set(key,k1);
+    if(k1<=(have.get(key)||0)){dup++;return}have.set(key,k1);
+    const k=guess(c);D.e.push({d,c,a,k,auto:!!k});n++;sum+=a;
   })});
-  save();$('yr').value=y;render();$('amcta').style.display=(n||dup)?'block':'none';
-  $('amsg').textContent=y+'年の注文を '+n+' 件（'+sum.toLocaleString()+'円）入れました。'+(dup?'同じ物 '+dup+' 件は入れていません。':'')+(skip?'キャンセル '+skip+' 件は外しました。':'')+(ret?'返品 '+ret+' 件は外しました。':'')+(n?'下の一覧で、私用の物・返品した物を「×」で消し、科目を確かめてください。':dup?'この年の分はもう入っています。':'この年の注文が見つかりませんでした。年を変えてもう一度選んでください。');
+  save();yrOpt(y);$('yr').value=y;render();$('amcta').style.display=(n||dup)?'block':'none';
+  $('amsg').textContent=y+'年の注文を '+n+' 件（'+sum.toLocaleString()+'円）入れました。'+(n?'下の一覧で、私用の物・返品した物を「×」で消し、科目を確かめてください。':dup?'この年の分はもう入っています。':bad.length?'':'この年の注文が見つかりませんでした。年を変えて確かめてください。');
+  if(bad.length){$('ambad').style.display='block';$('ambad').textContent='★読めなくて入れていない行が '+bad.length+' 件あります。元の CSV で確かめ、要る物は上の「1. 経費を入れる」から足してください。\n'+bad.slice(0,20).map(v=>'・'+v).join('\n')+(bad.length>20?'\n…ほか '+(bad.length-20)+' 件':'')}
+  $('amuse').textContent='CSV の '+all+' 行の内訳：入れた '+n+'／同じ物がもう入っている・×で消した '+dup+'／キャンセル '+skip+'／返品・返金 '+ret+'／0円 '+zero+'／ほかの年 '+other+'／読めない '+bad.length+'。使った列：'+use.join('｜')+(mis?'。★「単価×個数＋送料」とファイルの合計の列が合わない行が '+mis+' 件あります（1つの注文に商品が2つある・割引や送料がある等）。入った額を確かめてください':'')+(noSt?'。★注文の状態の列が無いファイルです。キャンセルや返品が混ざっていないか確かめてください。':'');
 }
-function amzMap(){
-  const ok=[],ng=[];AR.forEach(tb=>{const m=autoMap(tb[0]);m?ok.push([tb,m]):ng.push(tb)});
+function amzMap(hand){
+  amClear();
+  const ok=[],ng=[];AR.forEach(tb=>{const m=autoMap(tb[0]);m&&!hand?ok.push([tb,m]):ng.push(tb)});
   if(!ng.length){$('amap').innerHTML='';amzRun(ok);return}
   if(AR.length>1){$('amap').innerHTML='';$('amsg').textContent='列の名前が分からないファイルがありました。そのファイルだけを1つずつ選んでください。';return}
-  $('amsg').textContent='';const h=ng[0][0];const m={};for(const k in COLS)m[k]=findCol(h,COLS[k]);
+  $('amsg').textContent='';const h=ng[0][0],raw=ng[0].raw,hi=raw.indexOf(h);const m={};for(const k in COLS)m[k]=findCol(h,COLS[k]);
   const opt=sel=>'<option value="-1">（なし）</option>'+h.map((v,i)=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(v)+'</option>').join('');
-  $('amap').innerHTML='列の名前が見つからなかったので、選んでください：<div class="row" style="margin-top:6px"><label>日付<select id="m_d">'+opt(m.d)+'</select></label><label>商品名<select id="m_c">'+opt(m.c)+'</select></label><label>金額<select id="m_t">'+opt(m.t>=0?m.t:m.u)+'</select></label><button id="m_go">読み込む</button></div>';
-  $('m_go').onclick=()=>amzRun([[ng[0],{d:+$('m_d').value,c:+$('m_c').value,t:+$('m_t').value,u:-1,qn:-1,s:-1,x:m.x,r:m.r}]]);
+  $('amap').innerHTML='列の名前が見つからなかったので、選んでください：<div class="row" style="margin-top:6px"><label>見出しの行<select id="m_h" style="max-width:200px">'+raw.slice(0,30).map((r,i)=>'<option value="'+i+'"'+(i===hi?' selected':'')+'>'+(i+1)+'：'+esc(r.filter(v=>v.trim()).join('・').slice(0,24))+'</option>').join('')+'</select></label><label>日付<select id="m_d">'+opt(m.d)+'</select></label><label>商品名<select id="m_c">'+opt(m.c)+'</select></label><label>金額<select id="m_t">'+opt(m.t>=0?m.t:m.u)+'</select></label><label>個数（金額が単価の時だけ）<select id="m_q">'+opt(m.t<0&&m.u>=0?m.qn:-1)+'</select></label><button id="m_go">読み込む</button></div>';
+  $('m_h').onchange=()=>{const t=raw.slice(+$('m_h').value);t.raw=raw;AR=[t];amzMap(true)};
+  $('m_go').onclick=()=>{const g={d:+$('m_d').value,c:+$('m_c').value,t:+$('m_t').value,u:-1,qn:+$('m_q').value,s:-1,x:m.x,r:m.r,cur:m.cur};if(g.d<0||g.c<0||g.t<0){amClear();$('amsg').textContent='日付・商品名・金額の3つとも選んでください。';return}if(g.qn>=0){g.u=g.t;g.t=-1}amzRun([[ng[0],g]])};
 }
 function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){return new TextDecoder('shift_jis').decode(buf)}}
-function headAt(rows){for(let i=0;i<Math.min(rows.length,15);i++){if(findCol(rows[i],COLS.d)>=0&&findCol(rows[i],COLS.c)>=0)return i}return 0}
-$('af').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;if(fs.some(f=>/\.zip$/i.test(f.name))){$('amsg').textContent='ZIP のままでは読めません。ZIP を開いて中の CSV を選んでください。';return}
-  const L=[];for(const f of fs){const rows=parseCSV(decode(await f.arrayBuffer()));const t=rows.slice(headAt(rows));if(t.length>=2)L.push(t)}
-  if(!L.length){$('amsg').textContent='中身が読めませんでした（行がありません）。';return}AR=L;amzMap()};
+function headAt(rows){const L=rows.slice(0,30),fl=r=>r.filter(v=>v.trim()!=='').length;for(let i=0;i<L.length;i++){if(findCol(L[i],COLS.d)>=0&&findCol(L[i],COLS.c)>=0&&fl(L[i])>=3)return i}const mx=Math.max(...L.map(r=>r.length));const i=L.findIndex(r=>r.length>=mx-1&&fl(r)>=Math.min(3,mx));return i<0?0:i}
+$('af').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;AR=null;GONE.clear();amClear();$('amap').innerHTML='';$('amsg').textContent='';$('amcta').style.display='none';if(fs.some(f=>/\.zip$/i.test(f.name))){$('amsg').textContent='ZIP のままでは読めません。ZIP を開いて中の CSV を選んでください。';return}
+  const L=[],em=[];for(const f of fs){const rows=parseCSV(decode(await f.arrayBuffer()));if(!rows){$('amsg').textContent='「'+f.name+'」は引用符（"）が閉じていないため、途中までしか読めません。何も入れていません。ファイルをもう一度取り寄せてください。';return}const t=rows.slice(headAt(rows));t.raw=rows;if(t.length>=2)L.push(t);else em.push(f.name)}
+  if(!L.length){$('amsg').textContent='中身が読めませんでした（行がありません）。';return}AR=L;amzMap();if(em.length)$('amsg').textContent+='（行が無いため読んでいないファイル：'+em.join('、')+'）'};
 $('ay').onchange=()=>{if(AR)amzMap()};
 render();
 </script>

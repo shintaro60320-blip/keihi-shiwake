@@ -91,16 +91,18 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function parseCSV(t){t=t.replace(/^\uFEFF/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f);R.push(r);r=[];f=''}else if(c!=='\r')f+=c}if(f!==''||r.length){r.push(f);R.push(r)}return R}
-function decode(buf){const u=new Uint8Array(buf);const bom=u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;try{return{t:new TextDecoder('utf-8',{fatal:true}).decode(buf),enc:bom?'UTF-8（BOM つき）':'UTF-8'}}catch(e){return{t:new TextDecoder('shift_jis').decode(buf),enc:'Shift_JIS'}}}
+function parseCSV(t){t=t.replace(/^\uFEFF/,'');const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"'&&f.trim()===''){q=true;f=''}else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f!==''||r.length){r.push(f);R.push(r)}R.open=q;return R}
+function decode(buf){const u=new Uint8Array(buf);const bom=u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;try{return{t:new TextDecoder('utf-8',{fatal:true}).decode(buf),enc:bom?'UTF-8（BOM つき）':u.every(b=>b<0x80)?'Shift_JIS':'UTF-8'}}catch(e){return{t:new TextDecoder('shift_jis').decode(buf),enc:'Shift_JIS'}}}
 let SJ=null;
 function sjisMap(){if(SJ)return SJ;SJ=new Map();const dec=new TextDecoder('shift_jis');
  for(let b=0x20;b<0x7f;b++)SJ.set(String.fromCharCode(b),[b]);
  for(let b=0xa1;b<=0xdf;b++)SJ.set(dec.decode(new Uint8Array([b])),[b]);
  for(let h=0x81;h<=0xfc;h++){if(h>0x9f&&h<0xe0)continue;for(let l=0x40;l<=0xfc;l++){if(l===0x7f)continue;const ch=dec.decode(new Uint8Array([h,l]));if(ch.length===1&&ch!=='\uFFFD'&&!SJ.has(ch))SJ.set(ch,[h,l])}}
  return SJ}
-const badSJ=s=>{const m=sjisMap();return [...s.normalize('NFC')].filter(ch=>!m.has(ch)&&ch!=='\r'&&ch!=='\n')};
-function toSJIS(s){const m=sjisMap(),o=[];for(const ch of s.normalize('NFC')){if(ch==='\r'||ch==='\n'){o.push(ch.charCodeAt(0));continue}o.push(...(m.get(ch)||m.get('?')))}return new Uint8Array(o)}
+// Shift_JIS に無い似た文字は、同じ見た目の字に置き換える
+const sjN=s=>s.normalize('NFC').replace(/[〜—−]/g,c=>({'〜':'～','—':'―','−':'－'}[c]));
+const badSJ=s=>{const m=sjisMap();return [...sjN(s)].filter(ch=>!m.has(ch)&&ch!=='\r'&&ch!=='\n')};
+function toSJIS(s){const m=sjisMap(),o=[];for(const ch of sjN(s)){if(ch==='\r'||ch==='\n'){o.push(ch.charCodeAt(0));continue}o.push(...(m.get(ch)||m.get('?')))}return new Uint8Array(o)}
 
 const z2h=s=>String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
 const C={no:0,d:1,da:2,dh:3,db:4,dt:6,di:7,dm:8,dx:9,ca:10,ch:11,cb:12,ct:14,ci:15,cm:16,cx:17,s:18,memo:19,tag:20,typ:21,w:22};
@@ -110,23 +112,31 @@ function pdate(v){v=String(v).trim();let m;
  if(m=v.match(/^([RrHh])\.?(\d{1,2})\/(\d{1,2})\/(\d{1,2})$/)){const dot=v[1]==='.';if(!dot&&/[rh]/.test(m[1]))return null;return ymd((/[Rr]/.test(m[1])?2018:1988)+ +m[2],+m[3],+m[4])}
  return null}
 function ymd(y,mo,d){const t=new Date(y,mo-1,d);if(t.getFullYear()!==y||t.getMonth()!==mo-1||t.getDate()!==d)return null;return y*10000+mo*100+d}
-const amt=v=>{v=String(v).trim();if(v==='')return{n:0,e:true};if(/^\d+$/.test(v))return{n:+v};const f=z2h(v).replace(/[,円¥￥\s]/g,'');if(/^\d+$/.test(f))return{n:+f,fix:true};return{bad:true}};
-let BUF=null,NAME='',T=[],FIXED=null;
-async function load(file){if(!file)return;if(/\.xlsx?$/i.test(file.name)){alert('Excel のファイル（.xlsx）は読めません。Excel で「CSV（コンマ区切り）」で保存してから選んでください。');return}
+const amt=v=>{v=String(v).trim();if(v==='')return{n:0,e:true};if(/^\d+$/.test(v))return{n:+v};const f=z2h(v).replace(/，/g,',').replace(/\s/g,'');if(/^[¥￥\\]?(\d{1,3}(,\d{3})+|\d+)円?$/.test(f))return{n:+f.replace(/\D/g,''),fix:true};return{bad:true}};
+let BAD=0,BUF=null,NAME='',T=[],FIXED=null;
+async function load(file){if(!file)return;BUF=null;FIXED=null;$('res').hidden=$('fix').hidden=true;$('save').disabled=true;if(/\.zip$/i.test(file.name)){alert('ZIP のままでは読めません。開いて中の CSV を選んでください。');return}
+ if(/\.xlsx?$/i.test(file.name)){alert('Excel のファイル（.xlsx）は読めません。Excel で「CSV（コンマ区切り）」で保存してから選んでください。');return}
  BUF=await file.arrayBuffer();NAME=file.name;run();$('res').scrollIntoView({behavior:'smooth'})}
 function run(){const d=decode(BUF);T=parseCSV(d.t);const kinds={},rows=[];
  const add=(k,lvl,ln,txt)=>{kinds[k]=kinds[k]||{lvl,c:0};kinds[k].c++;rows.push({ln,lvl,txt})};
- const H=T[0]||[];if(!/取引/.test(H.join(''))&&!/日/.test(String(H[1]||'')))kinds['1行目が見出しに見えない（公式のサンプルは1行目が見出し＝そのまま残す）']={lvl:'wa',c:1};
- const data=[];for(let i=1;i<T.length;i++){if(T[i].every(v=>String(v).trim()===''))continue;data.push({i,r:T[i]})}
- FIXED=T.map(r=>r.slice());let fixN=0;
+ const H=T[0]||[];const noH=!!pdate(String(H[C.d]||''))||/^\d+$/.test(String(H[C.no]||'').trim())||(amt(String(H[C.dm]||'')).n>0);if(noH)kinds['1行目が見出しではなく仕訳に見える（公式のサンプルは1行目が見出し＝見出しの行を足してください。1行目も点検しています）']={lvl:'ng',c:1};
+ const data=[];for(let i=noH?0:1;i<T.length;i++){if(T[i].every(v=>String(v).trim()===''))continue;data.push({i,r:T[i]})}
+ const tailOnly=H.length>=19&&data.length>0&&data.every(({r})=>r.length===data[0].r.length&&r.slice(C.memo).every(v=>String(v).trim()===''));
+ if(!noH&&data.length){const miss=[[C.d,/日付|取引日/,'取引日'],[C.da,/借方.*科目/,'借方勘定科目'],[C.dm,/借方.*金額/,'借方金額'],[C.ca,/貸方.*科目/,'貸方勘定科目'],[C.cm,/貸方.*金額/,'貸方金額']].filter(([c,re])=>!re.test(String(H[c]||'')));if(miss.length)kinds['見出しの並びが公式のサンプルと違う＝'+miss.map(([c,,n])=>(c+1)+'列目が「'+n+'」でなく「'+String(H[c]||'空').slice(0,12)+'」').join('、')+'（下の行ごとの原因は、公式の並びとして読んだ結果です）']={lvl:'ng',c:1}}
+ FIXED=T.map(r=>r.slice());let fixN=0,badN=0;
  data.forEach(({i,r},k)=>{const ln=i+1,g=c=>String(r[c]??'');
   if(r.length<19)add('列が足りない（公式のサンプルは A〜W 列の並び）','ng',ln,r.length+'列');
+  if(!noH&&r.length>H.length&&tailOnly){if(k===0)add('データの行の終わりに空の列が付いている（見出しより列が多い）','wa',ln,r.length+'列（見出しは'+H.length+'列）')}
+  else if(!noH&&r.length>H.length)add('見出しより列が多い（「,」の入った摘要などを引用符で囲んでいない＝列がずれている）','ng',ln,r.length+'列（見出しは'+H.length+'列）');
+  {const b=[...new Set(badSJ(r.join('')))];if(b.length){badN++;add('Shift_JIS にない文字（Shift_JIS で保存すると「?」になる＝UTF-8 で保存）','wa',ln,b.slice(0,10).join(' '))}}
   r.forEach((v,c)=>{v=String(v);if(/"/.test(v)){add('半角の「"」が入っている（読み込めない）','ng',ln,'「'+v.slice(0,20)+'」');FIXED[i][c]=FIXED[i][c].replace(/"/g,'”');fixN++}
    if(/[\r\n]/.test(v)){add('セルの中に改行がある（その前後で読み込みに失敗する）','ng',ln,v.replace(/[\r\n]+/g,'⏎').slice(0,30));FIXED[i][c]=FIXED[i][c].replace(/[\r\n]+/g,' ');fixN++}});
   const dv=g(C.d).trim();
   if(!dv){if(k===0)add('先頭の仕訳の取引日が空','ng',ln,'');else if(!g(C.no).trim())add('取引日が空（取引Noも空なので、前の行とまとめられない）','ng',ln,'')}
   else if(!pdate(dv))add('取引日の書き方が違う（「取引日」の日付表記形式が正しくありません）','ng',ln,dv.slice(0,20));
   for(const [c,nm] of [[C.dm,'借方'],[C.cm,'貸方']]){const a=amt(g(c));if(a.bad){add('金額が半角の整数でない（マイナス・小数・文字）','ng',ln,nm+'：'+g(c).slice(0,15))}else if(a.fix){add('金額に「,」「円」や全角の数字（半角数値以外の値）','ng',ln,nm+'：'+g(c).slice(0,15));FIXED[i][c]=String(a.n);fixN++}}
+  if(g(C.da).trim()&&!g(C.dm).trim())add('勘定科目があるのに金額が空','ng',ln,'借方');
+  if(g(C.ca).trim()&&!g(C.cm).trim())add('勘定科目があるのに金額が空','ng',ln,'貸方');
   if(g(C.dm).trim()&&!g(C.da).trim())add('金額があるのに勘定科目が空','ng',ln,'借方');
   if(g(C.cm).trim()&&!g(C.ca).trim())add('金額があるのに勘定科目が空','ng',ln,'貸方');
   for(const [c,nm] of [[C.dx,'借方税額'],[C.cx,'貸方税額']]){const v=g(c).trim();if(v&&v!=='0')add('税額の列に金額（税額は取り込まれない＝税込の額を金額の列へ）','wa',ln,nm+'：'+v)}
@@ -137,9 +147,9 @@ function run(){const d=decode(BUF);T=parseCSV(d.t);const kinds={},rows=[];
   if(/開始仕訳/.test(g(C.typ))&&/事業主貸|事業主借|未確定勘定/.test(g(C.da)+g(C.ca)))add('開始仕訳に事業主貸／事業主借／未確定勘定','ng',ln,'')});
  // 仕訳のまとまり
  const groups=[];let cur=null;let lastDate='';
- data.forEach(({i,r})=>{const no=String(r[C.no]??'').trim(),dv=String(r[C.d]??'').trim()||lastDate;lastDate=dv;const key=no?'No'+no:'D'+dv;
-  if(!cur||cur.key!==key){cur={key,no,rows:[],dm:0,cm:0,dates:new Set(),typ:new Set(),w:new Set()};groups.push(cur)}
-  cur.rows.push(i+1);const a=amt(r[C.dm]??''),b=amt(r[C.cm]??'');if(!a.bad)cur.dm+=a.n;if(!b.bad)cur.cm+=b.n;if(String(r[C.d]??'').trim())cur.dates.add(String(r[C.d]).trim());cur.typ.add(String(r[C.typ]??'').trim());cur.w.add(String(r[C.w]??'').trim()?'1':'')});
+ data.forEach(({i,r})=>{const no=String(r[C.no]??'').trim(),dv0=String(r[C.d]??'').trim(),dv=(dv0&&(pdate(dv0)||dv0))||lastDate;lastDate=dv;const key=no?'No'+no:'D'+dv;
+  if(!cur||cur.key!==key){cur={key,no,rows:[],dm:0,cm:0,dates:new Set(),seen:new Set(),typ:new Set(),w:new Set()};groups.push(cur)}
+  cur.rows.push(i+1);const a=amt(r[C.dm]??''),b=amt(r[C.cm]??'');if(!a.bad)cur.dm+=a.n;if(!b.bad)cur.cm+=b.n;if(dv0){const k=String(pdate(dv0)||dv0);if(!cur.seen.has(k)){cur.seen.add(k);cur.dates.add(dv0)}}cur.typ.add(String(r[C.typ]??'').trim());cur.w.add(String(r[C.w]??'').trim()?'1':'')});
  const seenNo={};let kaishi=0;
  for(const g of groups){const ln=g.rows[0];
   if(g.no){if(seenNo[g.no])add('同じ取引No の行が離れている（複合仕訳の行は続けて並べる）','ng',ln,'取引No '+g.no+'（'+seenNo[g.no]+'行目にも）');seenNo[g.no]=ln}
@@ -151,6 +161,7 @@ function run(){const d=decode(BUF);T=parseCSV(d.t);const kinds={},rows=[];
  if(kaishi>1)kinds['開始仕訳が2件以上（1会計年度に1件まで）']={lvl:'ng',c:kaishi};
  const noNo=data.filter(({r})=>!String(r[C.no]??'').trim()).length;
  if(noNo&&noNo===data.length&&groups.some(g=>g.rows.length>1))kinds['取引No が全部空＝同じ取引日の行が1つの複合仕訳にまとめられる（別々にしたい時は取引No を入れる）']={lvl:'wa',c:1};
+ const stop=T.open||!data.length;if(stop){if(T.open){for(const k in kinds)delete kinds[k];rows.length=0}kinds[T.open?'引用符（"）が閉じていない所がある＝そこから後ろが1つのマスにつながって読まれるため、点検も保存もできません。元の CSV を取り直すか、「"」の数を確かめてください':'仕訳の行が見つからない（空・見出しだけのファイル）']={lvl:'ng',c:1};fixN=0}
  const ks=Object.entries(kinds).sort((a,b)=>(a[1].lvl==='ng'?0:1)-(b[1].lvl==='ng'?0:1));
  const ngN=ks.filter(k=>k[1].lvl==='ng').reduce((s,k)=>s+k[1].c,0),waN=ks.filter(k=>k[1].lvl!=='ng').reduce((s,k)=>s+k[1].c,0);
  $('res').hidden=false;
@@ -159,12 +170,12 @@ function run(){const d=decode(BUF);T=parseCSV(d.t);const kinds={},rows=[];
  rows.sort((a,b)=>a.ln-b.ln);const shown=rows.slice(0,200);
  $('rows').innerHTML='<tr><th>行</th><th>原因</th></tr>'+(shown.length?shown.map(x=>'<tr><td class="n">'+x.ln+'行目</td><td class="'+x.lvl+'">'+esc(x.txt||'')+'</td></tr>').join(''):'<tr><td colspan="2" class="ok">行ごとの原因はありません</td></tr>');
  $('more').textContent=rows.length>200?'ほか '+(rows.length-200)+' 件（最初の200件を表示）':'';
- $('fix').hidden=false;$('save').disabled=!fixN;$('fixmsg').textContent=fixN?'機械で直せる所：'+fixN+' か所':'機械で直せる所はありません（日付・貸借・科目は元の CSV で直してください）';
+ $('fix').hidden=stop;$('save').disabled=!fixN;BAD=badN;if(badN)$('enc').value='utf8';$('fixmsg').textContent=fixN?'機械で直せる所：'+fixN+' か所':'機械で直せる所はありません（日付・貸借・科目は元の CSV で直してください）';if(badN&&!stop)$('fixmsg').textContent+='。Shift_JIS にない文字が '+badN+' 行にあるため、保存する文字コードを UTF-8 にしました';
  const CH=[];T.forEach((r,i)=>r.forEach((v,c)=>{const w=FIXED[i]&&FIXED[i][c];if(w!==undefined&&String(v)!==String(w))CH.push([i+1,String((T[0]||[])[c]||(c+1)+'列目'),String(v),String(w)])}));
  $('fixlist').innerHTML=CH.length?'<p class="note">保存すると、次のように書き換わります（元のファイルは変えません。金額・科目・日付の中身は変えず、書き方だけ直します）：</p><table><tr><th>行</th><th>列</th><th>今</th><th>直した後</th></tr>'+CH.slice(0,200).map(x=>'<tr><td>'+x[0]+'行目</td><td>'+esc(x[1])+'</td><td>'+esc(x[2].replace(/[\r\n]+/g,'⏎').slice(0,40))+'</td><td>'+esc(x[3].slice(0,40))+'</td></tr>').join('')+'</table>'+(CH.length>200?'<p class="note">ほか '+(CH.length-200)+' か所</p>':''):''}
 const q=v=>{v=String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-$('save').onclick=()=>{const t=FIXED.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';const b=$('enc').value==='sjis'?toSJIS(t):new Uint8Array([0xEF,0xBB,0xBF,...new TextEncoder().encode(t)]);dl(b,NAME.replace(/\.(csv|txt)$/i,'')+'_直し済み.csv')};
+function dl(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+$('save').onclick=()=>{if($('enc').value==='sjis'&&BAD&&!confirm('Shift_JIS にない文字が '+BAD+' 行にあります。このまま保存すると、その文字が「?」に変わります。続けますか？'))return;const t=FIXED.map(r=>r.map(q).join(',')).join('\r\n')+'\r\n';const b=$('enc').value==='sjis'?toSJIS(t):new Uint8Array([0xEF,0xBB,0xBF,...new TextEncoder().encode(t)]);dl(b,NAME.replace(/\.(csv|txt)$/i,'')+'_直し済み.csv')};
 $('f').onchange=e=>load(e.target.files[0]);
 const dr=$('drop');dr.onclick=()=>$('f').click();dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};
 
