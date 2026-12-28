@@ -51,7 +51,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 <h2>1. エラーになった仕訳帳の CSV を選ぶ</h2>
 <div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
 <p class="note"><button type="button" id="demo" class="btn2">見本の CSV で試す</button>（わざと間違いを入れた見本です。自分のファイルの前に、どう表示されるか見られます）</p>
-<p class="note">マネーフォワードの公式のサンプル（A 取引No・B 取引日・C 借方勘定科目 … I 借方金額(円) … K 貸方勘定科目 … Q 貸方金額(円) … S 摘要・T 仕訳メモ・U タグ・V MF仕訳タイプ・W 決算整理仕訳）の並びを前提に点検します。1行目は見出しとして扱います。読み込みはこのブラウザの中だけで行い、ファイルの中身はどこにも送りません。</p>
+<p class="note">マネーフォワードの公式のサンプル（A 取引No・B 取引日・C 借方勘定科目 … I 借方金額(円) … K 貸方勘定科目 … Q 貸方金額(円) … S 摘要・T 仕訳メモ・U タグ・V MF仕訳タイプ・W 決算整理仕訳）の並びを前提に点検します。1行目は見出しとして扱います。読み込みはこのブラウザの中だけで行い、ファイルの中身はどこにも送りません。ページが開かれた回数を数えるために、外部のカウンタ（hits.sh）の画像だけを読み込みます。</p>
 </section>
 <section id="res" hidden>
 <h2>2. 点検の結果</h2>

@@ -20,7 +20,7 @@ main{padding:16px}
 section{background:#fff;border:1px solid #e6dfc9;border-radius:12px;padding:16px;margin-bottom:16px}
 h2{font-size:16px;margin:0 0 10px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-label{font-size:12px;display:flex;flex-direction:column;gap:2px}
+label{font-size:12px;display:flex;flex-direction:column;gap:2px;max-width:100%}
 input,select{font-size:16px;font-family:inherit;padding:6px 8px;border:1px solid #cfc6aa;border-radius:8px;background:#fff;min-width:0;max-width:100%}
 button{font:inherit;font-weight:700;padding:8px 16px;border-radius:8px;border:0;background:var(--g);color:#fff;cursor:pointer}
 button:disabled{background:#b9c7c4;cursor:default}
@@ -53,7 +53,7 @@ nav.bc{font-size:12px;margin-bottom:8px}nav.bc a{color:var(--g)}
 <div class="row" style="margin-bottom:10px"><label>取り込む先<select id="tg"><option value="y">弥生（スマート取引取込）</option><option value="m">マネーフォワード クラウド確定申告（明細のインポート）</option></select></label></div>
 <div class="drop" id="drop"><p class="big">ここを押して CSV を選ぶ</p><p class="note">パソコンはファイルをここへドロップしても読めます</p><input type="file" id="f" accept=".csv,.txt,text/csv" hidden></div>
 <p class="note"><button type="button" id="demo" class="btn2">見本の CSV で試す</button>（わざと間違いを入れた見本です。自分のファイルの前に、どう表示されるか見られます）</p>
-<p class="note">読み込みはこのブラウザの中だけで行います。ファイルの中身はどこにも送りません。</p>
+<p class="note">読み込みはこのブラウザの中だけで行います。ファイルの中身はどこにも送りません。ページが開かれた回数を数えるために、外部のカウンタ（hits.sh）の画像だけを読み込みます。</p>
 <div id="cols" hidden><p class="note" style="margin:10px 0 4px"><b>読み込んだ列</b>（違っていたら選び直すと、すぐに点検し直します）</p><div class="row">
 <label>日付<select id="cd"></select></label>
 <label>入金<select id="ci"></select></label>
